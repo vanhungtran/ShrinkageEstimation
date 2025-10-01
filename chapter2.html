@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 2: LASSO and Elastic Net - Shrinkage Estimators</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <!-- Core Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/3.0.3/plotly.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    
+    <style>
+        :root {
+            --primary-blue: #1e3a8a;
+            --secondary-gray: #6b7280;
+            --accent-copper: #b45309;
+            --bg-cream: #fefbf3;
+            --text-charcoal: #374151;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #fefbf3 0%, #f8fafc 100%);
+            line-height: 1.6;
+        }
+        
+        .chapter-header {
+            background: linear-gradient(135deg, var(--accent-copper) 0%, var(--primary-blue) 100%);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .chapter-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/></pattern></defs><rect width="100" height="100" fill="url(%23grid)"/></svg>');
+            opacity: 0.3;
+        }
+        
+        .content-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(30, 58, 138, 0.1);
+            transition: all 0.3s ease;
+        }
+        
+        .content-card:hover {
+            border-color: var(--accent-copper);
+            box-shadow: 0 10px 30px rgba(30, 58, 138, 0.1);
+        }
+        
+        .math-expression {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-charcoal);
+            background: rgba(30, 58, 138, 0.05);
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            border: 1px solid rgba(30, 58, 138, 0.1);
+            display: block;
+            margin: 1rem 0;
+        }
+        
+        .concept-highlight {
+            background: linear-gradient(135deg, rgba(180, 83, 9, 0.1), rgba(30, 58, 138, 0.1));
+            border-left: 4px solid var(--accent-copper);
+            padding: 1rem;
+            margin: 1rem 0;
+            border-radius: 0 0.5rem 0.5rem 0;
+        }
+        
+        .interactive-demo {
+            background: rgba(255, 255, 255, 0.98);
+            border: 2px solid rgba(30, 58, 138, 0.2);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            margin: 2rem 0;
+        }
+        
+        .comparison-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1rem;
+            margin: 2rem 0;
+        }
+        
+        .method-card {
+            background: white;
+            border: 2px solid #e5e7eb;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+        
+        .method-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        
+        .method-card.ridge {
+            border-color: #3b82f6;
+        }
+        
+        .method-card.lasso {
+            border-color: #f59e0b;
+        }
+        
+        .method-card.elastic {
+            border-color: #10b981;
+        }
+        
+        .progress-indicator {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--accent-copper), var(--primary-blue));
+            z-index: 50;
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <!-- Progress Indicator -->
+    <div class="progress-indicator" id="progressBar"></div>
+    
+    <!-- Navigation -->
+    <nav class="fixed top-0 left-0 right-0 z-40 bg-white/90 backdrop-blur-md border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-4">
+                    <a href="index.html" class="flex items-center space-x-2 text-gray-700 hover:text-gray-900">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                        </svg>
+                        <span>Back to Home</span>
+                    </a>
+                </div>
+                <div class="hidden md:flex items-center space-x-6">
+                    <span class="text-sm text-gray-500">Chapter 2 of 6</span>
+                    <div class="w-32 h-2 bg-gray-200 rounded-full">
+                        <div class="w-2/6 h-2 bg-amber-600 rounded-full"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Chapter Header -->
+    <section class="chapter-header pt-24 pb-16 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="text-center">
+                <div class="text-sm text-white/80 mb-4">Chapter 2 • Advanced Methods</div>
+                <h1 class="text-4xl md:text-6xl font-bold text-white mb-6">
+                    LASSO and Elastic Net
+                </h1>
+                <p class="text-xl text-white/90 max-w-4xl mx-auto">
+                    Balancing Sparsity and Shrinkage: From variable selection to hybrid regularization methods
+                </p>
+                <div class="mt-8">
+                    <div class="math-expression bg-white/10 text-white border-white/20 inline-block">
+                        \(\sum_{i=1}^n (y_i - \sum_{j=1}^p x_{ij}\beta_j)^2 + \lambda \sum_{j=1}^p |\beta_j|\)
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Content -->
+    <main class="py-16">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+            
+            <!-- Introduction -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">The Limitation of Ridge Regression</h2>
+                <p class="text-lg text-gray-700 mb-6">
+                    While ridge regression is highly effective at handling multicollinearity by shrinking correlated coefficients together, 
+                    its primary limitation is that it does not set any coefficients exactly to zero. This means the resulting model 
+                    retains all the original predictors, which can be problematic for interpretability and may include irrelevant features that add noise.
+                </p>
+                
+                <div class="concept-highlight">
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3">The Sparsity Challenge</h3>
+                    <p class="text-gray-700">
+                        In many real-world applications, we believe that only a subset of predictors are truly influential. 
+                        Ridge regression's inability to perform variable selection means it cannot identify these sparse structures automatically.
+                    </p>
+                </div>
+            </section>
+
+            <!-- LASSO Introduction -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">LASSO: Least Absolute Shrinkage and Selection Operator</h2>
+                
+                <p class="text-gray-700 mb-6">
+                    Introduced by Robert Tibshirani in 1996, LASSO was developed specifically to overcome ridge regression's limitation 
+                    by performing both shrinkage and automatic variable selection. The key innovation lies in the use of an L1 penalty 
+                    instead of the L2 penalty used in ridge regression.
+                </p>
+                
+                <div class="math-expression text-center text-xl mb-6">
+                    \(\sum_{i=1}^n (y_i - \sum_{j=1}^p x_{ij}\beta_j)^2 + \lambda \sum_{j=1}^p |\beta_j|\)
+                </div>
+                
+                <p class="text-gray-700 mb-6">
+                    The crucial difference from ridge is the use of an L1 penalty, which is the sum of the absolute values of the coefficients. 
+                    This penalty has a powerful geometric interpretation that enables sparse solutions.
+                </p>
+                
+                <div class="bg-green-50 border-l-4 border-green-400 p-4 mb-6">
+                    <h4 class="font-semibold text-green-900 mb-2">LASSO's Superpower</h4>
+                    <p class="text-green-800">
+                        The L1 penalty's diamond-shaped constraint region in coefficient space has corners at each axis, 
+                        making it much more likely that the residual sum of squares contour will intersect the constraint region 
+                        at one of these corners, where one or more coefficients are exactly zero.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Geometric Interpretation -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Geometric Interpretation: L1 vs L2</h2>
+                
+                <p class="text-gray-700 mb-6">
+                    The fundamental difference between ridge and LASSO lies in the geometry of their constraint regions:
+                </p>
+                
+                <div class="comparison-grid">
+                    <div class="method-card ridge">
+                        <div class="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <span class="text-2xl">⚪</span>
+                        </div>
+                        <h3 class="text-lg font-semibold text-blue-900 mb-2">Ridge (L2)</h3>
+                        <div class="text-sm text-blue-800 space-y-2">
+                            <p><strong>Penalty:</strong> \(\sum \beta_j^2\)</p>
+                            <p><strong>Shape:</strong> Circular constraint</p>
+                            <p><strong>Result:</strong> All coefficients shrunk</p>
+                            <p><strong>Sparse:</strong> No</p>
+                        </div>
+                    </div>
+                    
+                    <div class="method-card lasso">
+                        <div class="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <span class="text-2xl">💎</span>
+                        </div>
+                        <h3 class="text-lg font-semibold text-amber-900 mb-2">LASSO (L1)</h3>
+                        <div class="text-sm text-amber-800 space-y-2">
+                            <p><strong>Penalty:</strong> \(\sum |\beta_j|\)</p>
+                            <p><strong>Shape:</strong> Diamond constraint</p>
+                            <p><strong>Result:</strong> Some coefficients = 0</p>
+                            <p><strong>Sparse:</strong> Yes</p>
+                        </div>
+                    </div>
+                    
+                    <div class="method-card elastic">
+                        <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <span class="text-2xl">🔷</span>
+                        </div>
+                        <h3 class="text-lg font-semibold text-green-900 mb-2">Elastic Net</h3>
+                        <div class="text-sm text-green-800 space-y-2">
+                            <p><strong>Penalty:</strong> Mixed L1 + L2</p>
+                            <p><strong>Shape:</strong> Hybrid constraint</p>
+                            <p><strong>Result:</strong> Grouped selection</p>
+                            <p><strong>Sparse:</strong> Yes</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-8">
+                    <div id="constraint-plot" style="height: 400px;"></div>
+                </div>
+            </section>
+
+            <!-- Interactive LASSO Demo -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Interactive LASSO Path</h2>
+                
+                <div class="interactive-demo">
+                    <h3 class="text-xl font-semibold mb-4">Explore Coefficient Paths</h3>
+                    <p class="text-gray-600 mb-6">
+                        Watch how LASSO coefficients evolve as the regularization parameter \(\lambda\) changes. 
+                        Notice how coefficients are set exactly to zero, creating a sparse model.
+                    </p>
+                    
+                    <div class="grid md:grid-cols-3 gap-6 mb-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Lambda (λ)</label>
+                            <input type="range" id="lasso-lambda" min="0" max="10" value="1" step="0.1"
+                                   class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <div class="flex justify-between text-xs text-gray-500 mt-1">
+                                <span>0</span>
+                                <span id="lasso-lambda-value">1.0</span>
+                                <span>10</span>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Number of Predictors</label>
+                            <input type="range" id="lasso-predictors" min="5" max="20" value="8"
+                                   class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <div class="flex justify-between text-xs text-gray-500 mt-1">
+                                <span>5</span>
+                                <span id="lasso-predictors-value">8</span>
+                                <span>20</span>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Correlation</label>
+                            <input type="range" id="lasso-correlation" min="0" max="0.9" value="0.3" step="0.1"
+                                   class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <div class="flex justify-between text-xs text-gray-500 mt-1">
+                                <span>0</span>
+                                <span id="lasso-correlation-value">0.3</span>
+                                <span>0.9</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="grid md:grid-cols-2 gap-8">
+                        <div>
+                            <h4 class="font-semibold mb-3">Coefficient Values</h4>
+                            <div id="lasso-coefficients" class="space-y-2"></div>
+                        </div>
+                        
+                        <div>
+                            <h4 class="font-semibold mb-3">Model Summary</h4>
+                            <div class="space-y-3">
+                                <div class="flex justify-between">
+                                    <span class="text-gray-600">Non-zero coefficients:</span>
+                                    <span id="nonzero-count" class="font-mono text-amber-600">-</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-gray-600">Sparsity:</span>
+                                    <span id="sparsity" class="font-mono text-green-600">-</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-gray-600">Model complexity:</span>
+                                    <span id="complexity" class="font-mono text-blue-600">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-6">
+                        <div id="lasso-path-plot" style="height: 300px;"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- LASSO Limitations -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">LASSO Limitations</h2>
+                
+                <p class="text-gray-700 mb-6">
+                    Despite its power, LASSO exhibits certain limitations that can affect its performance in specific scenarios:
+                </p>
+                
+                <div class="space-y-6">
+                    <div class="border-l-4 border-red-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Correlated Predictors</h3>
+                        <p class="text-gray-700">
+                            LASSO tends to struggle in situations with a large group of highly correlated predictors, often arbitrarily 
+                            selecting just one predictor from the group and ignoring the rest. This can lead to unstable model selection 
+                            and poor interpretation.
+                        </p>
+                    </div>
+                    
+                    <div class="border-l-4 border-orange-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Scaling Sensitivity</h3>
+                        <p class="text-gray-700">
+                            LASSO performance is sensitive to the scaling of predictors. Different standardization approaches can lead 
+                            to different selected models, making consistent results challenging to achieve.
+                        </p>
+                    </div>
+                    
+                    <div class="border-l-4 border-blue-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Model Selection Instability</h3>
+                        <p class="text-gray-700">
+                            The discrete nature of LASSO's variable selection can lead to instability, where small changes in the data 
+                            can result in completely different sets of selected variables.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Elastic Net -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Elastic Net: The Best of Both Worlds</h2>
+                
+                <p class="text-gray-700 mb-6">
+                    To address LASSO's limitations, Zou and Hastie introduced the Elastic Net in 2005, a hybrid method that combines 
+                    the penalties of both ridge and LASSO. This approach provides a more flexible regularization framework.
+                </p>
+                
+                <div class="math-expression text-center text-xl mb-6">
+                    \(\sum_{i=1}^n (y_i - \sum_{j=1}^p x_{ij}\beta_j)^2 + \lambda \left[ (1-\alpha)\sum_{j=1}^p \beta_j^2 + \alpha\sum_{j=1}^p |\beta_j| \right]\)
+                </div>
+                
+                <p class="text-gray-700 mb-6">
+                    The Elastic Net penalty is a combination of the L1 and L2 norms, controlled by two parameters: a mixing parameter 
+                    \(\alpha\) and a regularization strength \(\lambda\).
+                </p>
+                
+                <div class="grid md:grid-cols-3 gap-6 mb-6">
+                    <div class="bg-blue-50 p-6 rounded-lg border border-blue-200 text-center">
+                        <div class="text-2xl font-bold text-blue-600 mb-2">\(\alpha = 0\)</div>
+                        <p class="text-blue-800 text-sm">Pure Ridge Regression</p>
+                        <p class="text-xs text-blue-600 mt-2">L2 penalty only</p>
+                    </div>
+                    
+                    <div class="bg-amber-50 p-6 rounded-lg border border-amber-200 text-center">
+                        <div class="text-2xl font-bold text-amber-600 mb-2">\(\alpha = 1\)</div>
+                        <p class="text-amber-800 text-sm">Pure LASSO</p>
+                        <p class="text-xs text-amber-600 mt-2">L1 penalty only</p>
+                    </div>
+                    
+                    <div class="bg-green-50 p-6 rounded-lg border border-green-200 text-center">
+                        <div class="text-2xl font-bold text-green-600 mb-2">\(0 < \alpha < 1\)</div>
+                        <p class="text-green-800 text-sm">Elastic Net</p>
+                        <p class="text-xs text-green-600 mt-2">Mixed penalty</p>
+                    </div>
+                </div>
+                
+                <div class="concept-highlight">
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3">The Grouping Effect</h3>
+                    <p class="text-gray-700">
+                        The combined penalty allows the Elastic Net to achieve a grouping effect, where strongly correlated predictors 
+                        tend to be included or excluded from the model together. This is a significant advantage over LASSO and makes 
+                        it particularly well-suited for high-dimensional datasets where predictors are often correlated.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Hyperparameter Tuning -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Hyperparameter Tuning</h2>
+                
+                <p class="text-gray-700 mb-6">
+                    Elastic Net models require tuning two hyperparameters: \(\lambda\) (regularization strength) and \(\alpha\) 
+                    (mixing parameter). This provides greater flexibility but also increases complexity.
+                </p>
+                
+                <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6">
+                    <h4 class="font-semibold text-yellow-900 mb-2">Tuning Strategy</h4>
+                    <p class="text-yellow-800">
+                        The caret package in R is often recommended for Elastic Net models. The train() function can perform a grid search 
+                        over specified values of \(\alpha\) and \(\lambda\) using cross-validation to find the best combination.
+                    </p>
+                </div>
+                
+                <div class="grid md:grid-cols-2 gap-8">
+                    <div>
+                        <h3 class="text-lg font-semibold text-gray-900 mb-4">\(\lambda\) (Regularization Strength)</h3>
+                        <ul class="space-y-2 text-gray-700">
+                            <li>• Controls overall penalty magnitude</li>
+                            <li>• Larger values = more shrinkage</li>
+                            <li>• Selected via cross-validation</li>
+                            <li>• Often on logarithmic scale</li>
+                        </ul>
+                    </div>
+                    
+                    <div>
+                        <h3 class="text-lg font-semibold text-gray-900 mb-4">\(\alpha\) (Mixing Parameter)</h3>
+                        <ul class="space-y-2 text-gray-700">
+                            <li>• Balance between L1 and L2 penalties</li>
+                            <li>• \(\alpha = 0\): Pure ridge</li>
+                            <li>• \(\alpha = 1\): Pure LASSO</li>
+                            <li>• Intermediate values: Hybrid approach</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Real-World Applications -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Real-World Applications</h2>
+                
+                <div class="space-y-8">
+                    <div class="border-l-4 border-purple-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Genomic Studies</h3>
+                        <p class="text-gray-700 mb-3">
+                            In genomic studies predicting breeding values, lasso-type methods (including Elastic Net) have been shown 
+                            to yield higher accuracy than ridge-based methods, highlighting their effectiveness in scenarios with sparsity.
+                        </p>
+                        <div class="bg-purple-50 p-4 rounded-lg">
+                            <p class="text-purple-800 text-sm">
+                                <strong>Why it works:</strong> Genomic data often has many correlated predictors (genes) but only 
+                                a subset are expected to influence the trait.
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <div class="border-l-4 border-indigo-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Financial Modeling</h3>
+                        <p class="text-gray-700 mb-3">
+                            In financial applications, such as predicting loan status classification, LASSO logistic regression 
+                            achieved the highest accuracy (0.877) by identifying a sparse set of important predictors.
+                        </p>
+                        <div class="bg-indigo-50 p-4 rounded-lg">
+                            <p class="text-indigo-800 text-sm">
+                                <strong>Benefit:</strong> Interpretable models with clear identification of key risk factors.
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <div class="border-l-4 border-teal-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">High-Dimensional Factor Models</h3>
+                        <p class="text-gray-700 mb-3">
+                            In a study on predicting monthly stock returns using 907 asset pricing factors, LASSO emerged as the top 
+                            performer in terms of out-of-sample R-squared, while ridge performed poorly, suggesting its inability 
+                            to handle the high-dimensionality and potential sparsity of the factor space.
+                        </p>
+                        <div class="bg-teal-50 p-4 rounded-lg">
+                            <p class="text-teal-800 text-sm">
+                                <strong>Insight:</strong> When the underlying process is sparse, methods that can perform feature 
+                                selection are often superior for prediction accuracy.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Summary and Next Steps -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Chapter Summary</h2>
+                
+                <div class="grid md:grid-cols-2 gap-8">
+                    <div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-4">Key Concepts</h3>
+                        <ul class="space-y-2 text-gray-700">
+                            <li>• LASSO: L1 penalty and sparsity</li>
+                            <li>• Geometric interpretation of constraints</li>
+                            <li>• LASSO limitations with correlated predictors</li>
+                            <li>• Elastic Net: L1 + L2 combination</li>
+                            <li>• Grouping effect and hyperparameter tuning</li>
+                            <li>• Applications in genomics and finance</li>
+                        </ul>
+                    </div>
+                    
+                    <div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-4">What's Next</h3>
+                        <p class="text-gray-700 mb-4">
+                            In the next chapter, we'll dive into comparative performance analysis, examining how these methods 
+                            perform across different types of data and applications through simulation studies and real-world case studies.
+                        </p>
+                        <a href="chapter3.html" class="inline-flex items-center px-6 py-3 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition-colors">
+                            Continue to Chapter 3
+                            <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path>
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 text-white py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center">
+                <div class="flex items-center justify-center space-x-2 mb-4">
+                    <div class="w-8 h-8 bg-gradient-to-br from-amber-400 to-blue-400 rounded-lg flex items-center justify-center">
+                        <span class="text-white font-bold text-sm">SE</span>
+                    </div>
+                    <span class="text-xl font-semibold">Shrinkage Estimators</span>
+                </div>
+                <p class="text-gray-400 mb-4">Chapter 2: LASSO and Elastic Net</p>
+                <p class="text-sm text-gray-500">© 2025 Educational Resource</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Initialize MathJax
+        window.MathJax = {
+            tex: {
+                inlineMath: [['\\(', '\\)']],
+                displayMath: [['\\[', '\\]']],
+                processEscapes: true,
+                processEnvironments: true
+            },
+            startup: {
+                ready: function() {
+                    MathJax.startup.defaultReady();
+                    setTimeout(() => {
+                        if (MathJax.typesetPromise) {
+                            MathJax.typesetPromise();
+                        }
+                    }, 100);
+                }
+            }
+        };
+
+        // Chapter 2 specific JavaScript
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeConstraintPlot();
+            initializeLassoDemo();
+            initializeScrollProgress();
+            initializeAnimations();
+        });
+
+        function initializeConstraintPlot() {
+            // Create constraint region comparison plot
+            const theta = Array.from({length: 100}, (_, i) => i * 2 * Math.PI / 100);
+            
+            // L2 constraint (circle)
+            const l2_x = theta.map(t => Math.cos(t));
+            const l2_y = theta.map(t => Math.sin(t));
+            
+            // L1 constraint (diamond)
+            const l1_theta = [0, Math.PI/2, Math.PI, 3*Math.PI/2, 2*Math.PI];
+            const l1_x = l1_theta.map(t => Math.cos(t) / (Math.abs(Math.cos(t)) + Math.abs(Math.sin(t))));
+            const l1_y = l1_theta.map(t => Math.sin(t) / (Math.abs(Math.cos(t)) + Math.abs(Math.sin(t))));
+            
+            const trace1 = {
+                x: l2_x,
+                y: l2_y,
+                mode: 'lines',
+                name: 'L2 Constraint (Ridge)',
+                line: { color: '#3b82f6', width: 3 }
+            };
+            
+            const trace2 = {
+                x: l1_x,
+                y: l1_y,
+                mode: 'lines',
+                name: 'L1 Constraint (LASSO)',
+                line: { color: '#f59e0b', width: 3 }
+            };
+            
+            const layout = {
+                title: 'Constraint Regions: L1 vs L2 Regularization',
+                xaxis: { title: 'β₁', range: [-1.5, 1.5] },
+                yaxis: { title: 'β₂', range: [-1.5, 1.5] },
+                showlegend: true,
+                aspectratio: { x: 1, y: 1 }
+            };
+            
+            Plotly.newPlot('constraint-plot', [trace1, trace2], layout, {responsive: true});
+        }
+
+        function initializeLassoDemo() {
+            const lambdaSlider = document.getElementById('lasso-lambda');
+            const predictorsSlider = document.getElementById('lasso-predictors');
+            const correlationSlider = document.getElementById('lasso-correlation');
+            
+            const lambdaValue = document.getElementById('lasso-lambda-value');
+            const predictorsValue = document.getElementById('lasso-predictors-value');
+            const correlationValue = document.getElementById('lasso-correlation-value');
+
+            function updateDemo() {
+                const lambda = parseFloat(lambdaSlider.value);
+                const nPredictors = parseInt(predictorsSlider.value);
+                const correlation = parseFloat(correlationSlider.value);
+                
+                lambdaValue.textContent = lambda.toFixed(1);
+                predictorsValue.textContent = nPredictors;
+                correlationValue.textContent = correlation.toFixed(1);
+                
+                // Generate coefficient values
+                const coefficients = generateLassoCoefficients(nPredictors, lambda, correlation);
+                updateCoefficientDisplay(coefficients);
+                updateLassoPathPlot(nPredictors, lambda);
+            }
+
+            function generateLassoCoefficients(n, lambda, correlation) {
+                const coeffs = [];
+                let nonzeroCount = 0;
+                
+                for (let i = 0; i < n; i++) {
+                    // Simulate LASSO shrinkage
+                    const trueCoeff = Math.random() * 2 - 1; // Random coefficient
+                    const shrunkCoeff = Math.max(0, Math.abs(trueCoeff) - lambda * 0.1) * Math.sign(trueCoeff);
+                    
+                    coeffs.push({
+                        index: i + 1,
+                        value: shrunkCoeff,
+                        isZero: Math.abs(shrunkCoeff) < 0.01
+                    });
+                    
+                    if (!coeffs[i].isZero) nonzeroCount++;
+                }
+                
+                // Update summary statistics
+                document.getElementById('nonzero-count').textContent = nonzeroCount;
+                document.getElementById('sparsity').textContent = ((n - nonzeroCount) / n * 100).toFixed(1) + '%';
+                document.getElementById('complexity').textContent = nonzeroCount + '/' + n;
+                
+                return coeffs;
+            }
+
+            function updateCoefficientDisplay(coefficients) {
+                const container = document.getElementById('lasso-coefficients');
+                container.innerHTML = '';
+                
+                coefficients.forEach(coeff => {
+                    const div = document.createElement('div');
+                    div.className = 'flex justify-between items-center p-2 bg-gray-50 rounded';
+                    
+                    const color = coeff.isZero ? 'text-gray-400' : 'text-amber-600';
+                    const value = coeff.isZero ? '0.00' : coeff.value.toFixed(3);
+                    
+                    div.innerHTML = `
+                        <span class="text-sm text-gray-600">β${coeff.index}:</span>
+                        <span class="font-mono ${color}">${value}</span>
+                    `;
+                    
+                    container.appendChild(div);
+                });
+            }
+
+            function updateLassoPathPlot(nPredictors, currentLambda) {
+                // Generate coefficient paths
+                const lambdaValues = Array.from({length: 50}, (_, i) => i * 0.2);
+                const traces = [];
+                
+                for (let i = 0; i < Math.min(nPredictors, 5); i++) {
+                    const path = lambdaValues.map(lambda => {
+                        const trueCoeff = Math.random() * 2 - 1;
+                        return Math.max(0, Math.abs(trueCoeff) - lambda * 0.1) * Math.sign(trueCoeff);
+                    });
+                    
+                    traces.push({
+                        x: lambdaValues,
+                        y: path,
+                        mode: 'lines',
+                        name: `β${i + 1}`,
+                        line: { width: 2 }
+                    });
+                }
+                
+                const layout = {
+                    title: 'LASSO Coefficient Paths',
+                    xaxis: { title: 'Lambda (λ)' },
+                    yaxis: { title: 'Coefficient Value' },
+                    showlegend: true,
+                    margin: { t: 40, b: 60, l: 60, r: 40 }
+                };
+                
+                Plotly.newPlot('lasso-path-plot', traces, layout, {responsive: true});
+                
+                // Add vertical line for current lambda
+                Plotly.relayout('lasso-path-plot', {
+                    shapes: [{
+                        type: 'line',
+                        x0: currentLambda,
+                        x1: currentLambda,
+                        y0: -2,
+                        y1: 2,
+                        line: { color: 'red', width: 2, dash: 'dash' }
+                    }]
+                });
+            }
+
+            lambdaSlider.addEventListener('input', updateDemo);
+            predictorsSlider.addEventListener('input', updateDemo);
+            correlationSlider.addEventListener('input', updateDemo);
+            
+            updateDemo();
+        }
+
+        function initializeScrollProgress() {
+            const progressBar = document.getElementById('progressBar');
+            
+            window.addEventListener('scroll', function() {
+                const scrollTop = window.pageYOffset;
+                const docHeight = document.body.scrollHeight - window.innerHeight;
+                const scrollPercent = (scrollTop / docHeight) * 100;
+                
+                progressBar.style.width = scrollPercent + '%';
+            });
+        }
+
+        function initializeAnimations() {
+            // Animate content cards on scroll
+            const cards = document.querySelectorAll('.content-card');
+            
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach((entry, index) => {
+                    if (entry.isIntersecting) {
+                        anime({
+                            targets: entry.target,
+                            translateY: [30, 0],
+                            opacity: [0, 1],
+                            duration: 600,
+                            delay: index * 100,
+                            easing: 'easeOutQuart'
+                        });
+                    }
+                });
+            }, { threshold: 0.1 });
+
+            cards.forEach(card => observer.observe(card));
+        }
+    </script>
+</body>
+</html>

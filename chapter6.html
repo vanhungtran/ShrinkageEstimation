@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 6: Advanced Topics - Shrinkage Estimators</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <!-- Core Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/3.0.3/plotly.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    
+    <style>
+        :root {
+            --primary-blue: #1e3a8a;
+            --secondary-gray: #6b7280;
+            --accent-copper: #b45309;
+            --bg-cream: #fefbf3;
+            --text-charcoal: #374151;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #fefbf3 0%, #f8fafc 100%);
+            line-height: 1.6;
+        }
+        
+        .chapter-header {
+            background: linear-gradient(135deg, #6366f1 0%, var(--primary-blue) 100%);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .chapter-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/></pattern></defs><rect width="100" height="100" fill="url(%23grid)"/></svg>');
+            opacity: 0.3;
+        }
+        
+        .content-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(30, 58, 138, 0.1);
+            transition: all 0.3s ease;
+        }
+        
+        .content-card:hover {
+            border-color: var(--accent-copper);
+            box-shadow: 0 10px 30px rgba(30, 58, 138, 0.1);
+        }
+        
+        .math-expression {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-charcoal);
+            background: rgba(30, 58, 138, 0.05);
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            border: 1px solid rgba(30, 58, 138, 0.1);
+            display: block;
+            margin: 1rem 0;
+        }
+        
+        .concept-highlight {
+            background: linear-gradient(135deg, rgba(180, 83, 9, 0.1), rgba(30, 58, 138, 0.1));
+            border-left: 4px solid var(--accent-copper);
+            padding: 1rem;
+            margin: 1rem 0;
+            border-radius: 0 0.5rem 0.5rem 0;
+        }
+        
+        .advanced-topic {
+            background: white;
+            border-radius: 1rem;
+            padding: 2rem;
+            margin: 2rem 0;
+            border-left: 4px solid #6366f1;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        }
+        
+        .advanced-topic h3 {
+            color: #6366f1;
+            font-weight: 600;
+            margin-bottom: 1rem;
+        }
+        
+        .bayesian-card {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(139, 92, 246, 0.1));
+            border: 2px solid rgba(99, 102, 241, 0.2);
+        }
+        
+        .alternative-card {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(99, 102, 241, 0.1));
+            border: 2px solid rgba(16, 185, 129, 0.2);
+        }
+        
+        .practical-card {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.1), rgba(16, 185, 129, 0.1));
+            border: 2px solid rgba(245, 158, 11, 0.2);
+        }
+        
+        .progress-indicator {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #6366f1, var(--primary-blue));
+            z-index: 50;
+            transition: width 0.3s ease;
+        }
+        
+        .interactive-demo {
+            background: rgba(255, 255, 255, 0.98);
+            border: 2px solid rgba(30, 58, 138, 0.2);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            margin: 2rem 0;
+        }
+        
+        .prior-comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin: 2rem 0;
+        }
+        
+        .prior-card {
+            background: white;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            border: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .prior-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        
+        .prior-card.gaussian { border-color: #3b82f6; }
+        .prior-card.laplace { border-color: #f59e0b; }
+    </style>
+</head>
+<body>
+    <!-- Progress Indicator -->
+    <div class="progress-indicator" id="progressBar"></div>
+    
+    <!-- Navigation -->
+    <nav class="fixed top-0 left-0 right-0 z-40 bg-white/90 backdrop-blur-md border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-4">
+                    <a href="index.html" class="flex items-center space-x-2 text-gray-700 hover:text-gray-900">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                        </svg>
+                        <span>Back to Home</span>
+                    </a>
+                </div>
+                <div class="hidden md:flex items-center space-x-6">
+                    <span class="text-sm text-gray-500">Chapter 6 of 6</span>
+                    <div class="w-32 h-2 bg-gray-200 rounded-full">
+                        <div class="w-6/6 h-2 bg-indigo-600 rounded-full"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Chapter Header -->
+    <section class="chapter-header pt-24 pb-16 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="text-center">
+                <div class="text-sm text-white/80 mb-4">Chapter 6 • Advanced Topics</div>
+                <h1 class="text-4xl md:text-6xl font-bold text-white mb-6">
+                    Advanced Topics
+                </h1>
+                <p class="text-xl text-white/90 max-w-4xl mx-auto">
+                    and Practical Considerations: Bayesian interpretations, alternative estimators, and specialized methods
+                </p>
+                <div class="mt-8">
+                    <div class="math-expression bg-white/10 text-white border-white/20 inline-block">
+                        Posterior ∝ Likelihood × Prior
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Content -->
+    <main class="py-16">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+            
+            <!-- Introduction -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Beyond the Foundations</h2>
+                <p class="text-lg text-gray-700 mb-6">
+                    Beyond the foundational methods of ridge, LASSO, and Elastic Net, the field of penalized regression continues 
+                    to evolve with more sophisticated techniques and considerations that are crucial for advanced practitioners. 
+                    These developments include Bayesian interpretations, alternative shrinkage estimators, and specialized methods 
+                    for specific data structures.
+                </p>
+                
+                <div class="concept-highlight">
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3">Advanced Practitioner Mindset</h3>
+                    <p class="text-gray-700">
+                        Mastering penalized regression involves not only understanding the core concepts but also appreciating 
+                        the broader theoretical frameworks, exploring advanced estimators, and leveraging modern computational 
+                        tools to implement and present analyses effectively.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Bayesian Interpretation -->
+            <section class="advanced-topic bayesian-card">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Bayesian Interpretation of Shrinkage</h2>
+                
+                <p class="text-gray-700 mb-6">
+                    One of the most significant developments in understanding shrinkage methods is the Bayesian interpretation. 
+                    Both ridge regression and LASSO can be derived as the Maximum A Posteriori (MAP) estimates of a linear model 
+                    where the coefficients are given specific prior distributions.
+                </p>
+                
+                <div class="prior-comparison">
+                    <div class="prior-card gaussian">
+                        <div class="text-2xl font-bold text-blue-600 mb-2">Ridge Prior</div>
+                        <div class="text-sm text-gray-600 mb-4">Gaussian (Normal) Distribution</div>
+                        <div class="math-expression text-sm">
+                            \(p(\beta_j) \sim N(0, \sigma^2)\)
+                        </div>
+                        <ul class="text-sm text-gray-700 space-y-2">
+                            <li>• Continuous shrinkage</li>
+                            <li>• No exact zeros</li>
+                            <li>• Smooth penalty</li>
+                            <li>• Corresponds to L2 regularization</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="prior-card laplace">
+                        <div class="text-2xl font-bold text-amber-600 mb-2">LASSO Prior</div>
+                        <div class="text-sm text-gray-600 mb-4">Laplace (Double-Exponential) Distribution</div>
+                        <div class="math-expression text-sm">
+                            \(p(\beta_j) \sim \text{Laplace}(0, b)\)
+                        </div>
+                        <ul class="text-sm text-gray-700 space-y-2">
+                            <li>• Sharp peak at zero</li>
+                            <li>• Encourages exact zeros</li>
+                            <li>• Sparse solutions</li>
+                            <li>• Corresponds to L1 regularization</li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="concept-highlight">
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3">Bayesian Advantages</h3>
+                    <p class="text-gray-700">
+                        This connection allows for the use of full Bayesian inference, often via Markov Chain Monte Carlo (MCMC) 
+                        methods, as implemented in packages like rstanarm and brms. Bayesian methods offer several advantages, 
+                        including the ability to compute valid standard errors and credible intervals for the coefficients, 
+                        incorporate external information through informative priors, and naturally handle uncertainty.
+                    </p>
+                </div>
+                
+                <div class="interactive-demo">
+                    <h3 class="text-xl font-semibold mb-4">Prior Distribution Comparison</h3>
+                    <div id="prior-comparison-plot" style="height: 400px;"></div>
+                </div>
+            </section>
+
+            <!-- Alternative Shrinkage Estimators -->
+            <section class="advanced-topic alternative-card">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Alternative Shrinkage Estimators</h2>
+                
+                <p class="text-gray-700 mb-6">
+                    The field continues to evolve with new shrinkage estimators that aim to improve upon the properties of 
+                    ridge and LASSO, often by adapting to specific data structures or providing more flexible shrinkage patterns.
+                </p>
+                
+                <div class="space-y-8">
+                    <div class="border-l-4 border-green-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">The Liu Estimator</h3>
+                        <p class="text-gray-700 mb-3">
+                            The Liu estimator modifies the OLS estimate by shrinking it toward zero using a different formula. 
+                            It has been extended into modified versions to ensure positive shrinkage parameters and can provide 
+                            better performance in certain multicollinearity scenarios.
+                        </p>
+                        <div class="math-expression text-sm">
+                            \(\hat{\beta}_{Liu} = (X'X + dI)^{-1}(X'X + I)\hat{\beta}_{OLS}\)
+                        </div>
+                    </div>
+                    
+                    <div class="border-l-4 border-purple-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Common Mean Ridge (CMRidge)</h3>
+                        <p class="text-gray-700 mb-3">
+                            The CMRidge estimator is designed for periodic autoregressive models where parameters are expected 
+                            to fluctuate around a common mean rather than zero. This type of specialized shrinkage can yield 
+                            substantial improvements in forecasting accuracy when the underlying assumptions are met.
+                        </p>
+                        <div class="bg-purple-50 p-4 rounded-lg">
+                            <p class="text-purple-800 text-sm">
+                                <strong>Application:</strong> Particularly effective in time series forecasting where seasonal 
+                                patterns create parameter fluctuations around a central tendency.
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <div class="border-l-4 border-blue-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Hierarchical Priors</h3>
+                        <p class="text-gray-700 mb-3">
+                            Hierarchical priors like the horseshoe prior offer a more flexible form of shrinkage, where the 
+                            degree of shrinkage applied to each coefficient is itself modeled. This allows for some coefficients 
+                            to be estimated with little to no shrinkage while others are heavily shrunken.
+                        </p>
+                        <div class="math-expression text-sm">
+                            \(\beta_j | \lambda_j, \tau \sim N(0, \lambda_j^2 \tau^2)\)
+                        </div>
+                        <p class="text-gray-700 text-sm">
+                            Where \(\lambda_j\) are local shrinkage parameters and \(\tau\) is a global shrinkage parameter.
+                        </p>
+                    </div>
+                </div>
+                
+                <div class="interactive-demo">
+                    <h3 class="text-xl font-semibold mb-4">Shrinkage Method Comparison</h3>
+                    <div class="grid md:grid-cols-3 gap-4 mb-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">True Model Sparsity</label>
+                            <input type="range" id="sparsity-slider" min="0" max="1" value="0.3" step="0.1"
+                                   class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <div class="flex justify-between text-xs text-gray-500 mt-1">
+                                <span>Dense (0)</span>
+                                <span id="sparsity-value">0.3</span>
+                                <span>Sparse (1)</span>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Correlation Level</label>
+                            <input type="range" id="correlation-slider" min="0" max="0.9" value="0.5" step="0.1"
+                                   class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <div class="flex justify-between text-xs text-gray-500 mt-1">
+                                <span>None (0)</span>
+                                <span id="correlation-value">0.5</span>
+                                <span>High (0.9)</span>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Sample Size</label>
+                            <input type="range" id="sample-slider" min="50" max="500" value="200"
+                                   class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <div class="flex justify-between text-xs text-gray-500 mt-1">
+                                <span>50</span>
+                                <span id="sample-value">200</span>
+                                <span>500</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="method-comparison-plot" style="height: 300px;"></div>
+                </div>
+            </section>
+
+            <!-- Practical Implementation Considerations -->
+            <section class="advanced-topic practical-card">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Practical Implementation Considerations</h2>
+                
+                <div class="space-y-8">
+                    <div class="border-l-4 border-amber-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Mandatory Standardization</h3>
+                        <p class="text-gray-700 mb-3">
+                            Standardization is not optional but mandatory for all penalized regression methods to ensure that 
+                            the penalty is applied fairly across all predictors. Without standardization, predictors with larger 
+                            scales would be penalized more heavily, leading to biased results.
+                        </p>
+                        <div class="bg-amber-50 p-4 rounded-lg">
+                            <p class="text-amber-800 text-sm">
+                                <strong>Best Practice:</strong> Always use preProcess() from caret or scale() in base R before 
+                                fitting penalized models, even if the package claims to handle it automatically.
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <div class="border-l-4 border-red-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Lambda Selection Strategies</h3>
+                        <p class="text-gray-700 mb-3">
+                            While cross-validation is the standard approach, alternative methods exist for selecting the tuning 
+                            parameter \(\lambda\), such as selecting \(\lambda\) to minimize a posterior predictive estimate 
+                            of future bias and variance.
+                        </p>
+                        <div class="grid md:grid-cols-2 gap-4">
+                            <div class="bg-red-50 p-4 rounded-lg">
+                                <h4 class="font-semibold text-red-900 mb-2">Cross-Validation</h4>
+                                <ul class="text-red-800 text-sm space-y-1">
+                                    <li>• Most common approach</li>
+                                    <li>• Unbiased performance estimates</li>
+                                    <li>• Computationally intensive</li>
+                                    <li>• Can be unstable with small samples</li>
+                                </ul>
+                            </div>
+                            <div class="bg-blue-50 p-4 rounded-lg">
+                                <h4 class="font-semibold text-blue-900 mb-2">Information Criteria</h4>
+                                <ul class="text-blue-800 text-sm space-y-1">
+                                    <li>• AIC, BIC, GCV approaches</li>
+                                    <li>• Faster computation</li>
+                                    <li>• Theoretically motivated</li>
+                                    <li>• May not perform well in practice</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="border-l-4 border-green-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Interactive Presentations</h3>
+                        <p class="text-gray-700 mb-3">
+                            For interactive presentations, R Markdown provides powerful tools. By adding runtime: shiny to 
+                            the YAML header of an R Markdown document, one can create dynamic slide decks where users can 
+                            interactively explore model outputs by adjusting input parameters.
+                        </p>
+                        <div class="code-block" data-language="yaml">
+                            <pre><code class="language-yaml">---
+title: "Interactive Shrinkage Analysis"
+author: "Your Name"
+date: "2024-01-01"
+output: ioslides_presentation
+runtime: shiny
+---</code></pre>
+                        </div>
+                        <p class="text-gray-700 text-sm mt-4">
+                            This capability transforms a static presentation into an engaging, exploratory learning tool, 
+                            allowing audiences to understand how different regularization parameters affect model behavior 
+                            in real-time.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Future Directions -->
+            <section class="advanced-topic">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Future Directions and Emerging Research</h2>
+                
+                <p class="text-gray-700 mb-6">
+                    The field of shrinkage estimation continues to evolve rapidly, with new developments addressing challenges 
+                    in high-dimensional data, non-standard distributions, and complex data structures.
+                </p>
+                
+                <div class="grid md:grid-cols-2 gap-8 mb-8">
+                    <div class="bg-gradient-to-br from-blue-50 to-indigo-50 p-6 rounded-lg border border-blue-200">
+                        <h3 class="text-lg font-semibold text-blue-900 mb-3">Deep Learning Integration</h3>
+                        <p class="text-blue-800 text-sm mb-3">
+                            Modern research explores connections between shrinkage methods and neural network regularization, 
+                            including dropout, weight decay, and novel regularization techniques inspired by statistical principles.
+                        </p>
+                        <ul class="text-blue-700 text-xs space-y-1">
+                            <li>• Neural architecture search with regularization</li>
+                            <li>• Bayesian deep learning approaches</li>
+                            <li>• Structured sparsity in neural networks</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="bg-gradient-to-br from-green-50 to-emerald-50 p-6 rounded-lg border border-green-200">
+                        <h3 class="text-lg font-semibold text-green-900 mb-3">Causal Inference</h3>
+                        <p class="text-green-800 text-sm mb-3">
+                            Integration of shrinkage methods with causal inference frameworks, addressing challenges in 
+                            high-dimensional causal discovery and treatment effect estimation.
+                        </p>
+                        <ul class="text-green-700 text-xs space-y-1">
+                            <li>• Double machine learning with regularization</li>
+                            <li>• Causal forest and tree methods</li>
+                            <li>• High-dimensional instrumental variables</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="bg-gradient-to-br from-purple-50 to-violet-50 p-6 rounded-lg border border-purple-200">
+                        <h3 class="text-lg font-semibold text-purple-900 mb-3">Fairness and Ethics</h3>
+                        <p class="text-purple-800 text-sm mb-3">
+                            Development of fair regularization methods that address algorithmic bias while maintaining 
+                            predictive performance, crucial for applications in hiring, lending, and criminal justice.
+                        </p>
+                        <ul class="text-purple-700 text-xs space-y-1">
+                            <li>• Fairness-constrained optimization</li>
+                            <li>• Adversarial debiasing techniques</li>
+                            <li>• Causal fairness frameworks</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="bg-gradient-to-br from-amber-50 to-orange-50 p-6 rounded-lg border border-amber-200">
+                        <h3 class="text-lg font-semibold text-amber-900 mb-3">Federated Learning</h3>
+                        <p class="text-amber-800 text-sm mb-3">
+                            Extension of shrinkage methods to federated learning environments, where data privacy constraints 
+                            require distributed estimation and regularization across multiple nodes.
+                        </p>
+                        <ul class="text-amber-700 text-xs space-y-1">
+                            <li>• Distributed regularization techniques</li>
+                            <li>• Privacy-preserving shrinkage</li>
+                            <li>• Communication-efficient algorithms</li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="concept-highlight">
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3">Key Takeaway</h3>
+                    <p class="text-gray-700">
+                        As data becomes more complex and applications more critical, the need for sophisticated regularization 
+                        methods continues to grow. The principles of shrinkage estimation remain relevant, but their application 
+                        must adapt to new challenges in scalability, interpretability, and fairness.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Course Summary -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Complete Course Summary</h2>
+                
+                <div class="grid md:grid-cols-2 gap-8 mb-8">
+                    <div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-4">Journey Through Shrinkage</h3>
+                        <p class="text-gray-700 mb-4">
+                            We've traveled from the fundamental paradox discovered by Stein in 1961 through the practical 
+                            implementations that power modern machine learning and statistical modeling.
+                        </p>
+                        <ul class="space-y-2 text-gray-700">
+                            <li>• <strong>Chapter 1:</strong> James-Stein paradox and ridge foundations</li>
+                            <li>• <strong>Chapter 2:</strong> LASSO sparsity and Elastic Net flexibility</li>
+                            <li>• <strong>Chapter 3:</strong> Comparative performance across applications</li>
+                            <li>• <strong>Chapter 4:</strong> Comprehensive evaluation frameworks</li>
+                            <li>• <strong>Chapter 5:</strong> Practical R implementation workflows</li>
+                            <li>• <strong>Chapter 6:</strong> Advanced topics and future directions</li>
+                        </ul>
+                    </div>
+                    
+                    <div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-4">Key Insights</h3>
+                        <ul class="space-y-2 text-gray-700">
+                            <li>• Shrinkage methods universally improve estimation accuracy</li>
+                            <li>• Method choice depends on data characteristics and goals</li>
+                            <li>• No single method dominates all scenarios</li>
+                            <li>• Proper evaluation requires multiple metrics</li>
+                            <li>• Implementation details matter significantly</li>
+                            <li>• The field continues to evolve rapidly</li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-lg border border-blue-200">
+                    <h3 class="text-xl font-semibold text-blue-900 mb-3">Your Next Steps</h3>
+                    <p class="text-blue-800 mb-4">
+                        You now have a comprehensive understanding of shrinkage estimators and penalized regression. 
+                        Here are some recommended next steps to continue your learning:
+                    </p>
+                    <ul class="text-blue-800 space-y-2">
+                        <li>• Apply these methods to your own datasets and problems</li>
+                        <li>• Explore the Bayesian implementation using rstanarm or brms</li>
+                        <li>• Investigate deep learning regularization techniques</li>
+                        <li>• Stay current with emerging research in the field</li>
+                        <li>• Consider contributing to open-source implementations</li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- Final Call to Action -->
+            <section class="text-center py-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-4">Continue Your Learning Journey</h2>
+                <p class="text-xl text-gray-600 mb-8 max-w-2xl mx-auto">
+                    You've mastered the fundamentals of shrinkage estimators and penalized regression. 
+                    Now it's time to apply these powerful methods to solve real-world problems.
+                </p>
+                <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                    <a href="index.html" class="inline-flex items-center px-8 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors">
+                        Return to Home
+                        <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
+                        </svg>
+                    </a>
+                    <button onclick="window.print()" class="inline-flex items-center px-8 py-3 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors">
+                        Print Certificate
+                        <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                        </svg>
+                    </button>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 text-white py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center">
+                <div class="flex items-center justify-center space-x-2 mb-4">
+                    <div class="w-8 h-8 bg-gradient-to-br from-indigo-400 to-blue-400 rounded-lg flex items-center justify-center">
+                        <span class="text-white font-bold text-sm">SE</span>
+                    </div>
+                    <span class="text-xl font-semibold">Shrinkage Estimators</span>
+                </div>
+                <p class="text-gray-400 mb-4">Chapter 6: Advanced Topics and Course Completion</p>
+                <p class="text-sm text-gray-500">© 2025 Educational Resource • Congratulations on completing the course!</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Initialize MathJax
+        window.MathJax = {
+            tex: {
+                inlineMath: [['\\(', '\\)']],
+                displayMath: [['\\[', '\\]']],
+                processEscapes: true,
+                processEnvironments: true
+            },
+            startup: {
+                ready: function() {
+                    MathJax.startup.defaultReady();
+                    setTimeout(() => {
+                        if (MathJax.typesetPromise) {
+                            MathJax.typesetPromise();
+                        }
+                    }, 100);
+                }
+            }
+        };
+
+        // Chapter 6 specific JavaScript
+        document.addEventListener('DOMContentLoaded', function() {
+            initializePriorComparison();
+            initializeMethodComparison();
+            initializeScrollProgress();
+            initializeAnimations();
+        });
+
+        function initializePriorComparison() {
+            // Create Gaussian and Laplace prior comparison
+            const x = Array.from({length: 100}, (_, i) => (i - 50) / 10);
+            
+            // Gaussian prior (Ridge)
+            const gaussian = x.map(val => Math.exp(-0.5 * val * val) / Math.sqrt(2 * Math.PI));
+            
+            // Laplace prior (LASSO)
+            const laplace = x.map(val => 0.5 * Math.exp(-Math.abs(val)));
+            
+            const trace1 = {
+                x: x,
+                y: gaussian,
+                mode: 'lines',
+                name: 'Gaussian Prior (Ridge)',
+                line: { color: '#3b82f6', width: 3 }
+            };
+            
+            const trace2 = {
+                x: x,
+                y: laplace,
+                mode: 'lines',
+                name: 'Laplace Prior (LASSO)',
+                line: { color: '#f59e0b', width: 3 }
+            };
+            
+            const layout = {
+                title: 'Prior Distributions: Gaussian vs Laplace',
+                xaxis: { title: 'Coefficient Value' },
+                yaxis: { title: 'Probability Density' },
+                showlegend: true,
+                margin: { t: 40, b: 60, l: 60, r: 40 }
+            };
+            
+            Plotly.newPlot('prior-comparison-plot', [trace1, trace2], layout, {responsive: true});
+        }
+
+        function initializeMethodComparison() {
+            const sparsitySlider = document.getElementById('sparsity-slider');
+            const correlationSlider = document.getElementById('correlation-slider');
+            const sampleSlider = document.getElementById('sample-slider');
+            
+            const sparsityValue = document.getElementById('sparsity-value');
+            const correlationValue = document.getElementById('correlation-value');
+            const sampleValue = document.getElementById('sample-value');
+
+            function updateDemo() {
+                const sparsity = parseFloat(sparsitySlider.value);
+                const correlation = parseFloat(correlationSlider.value);
+                const sampleSize = parseInt(sampleSlider.value);
+                
+                sparsityValue.textContent = sparsity.toFixed(1);
+                correlationValue.textContent = correlation.toFixed(1);
+                sampleValue.textContent = sampleSize;
+                
+                updateMethodPlot(sparsity, correlation, sampleSize);
+            }
+
+            function updateMethodPlot(sparsity, correlation, sampleSize) {
+                const methods = ['OLS', 'Ridge', 'LASSO', 'Elastic Net', 'James-Stein'];
+                const performance = calculatePerformance(sparsity, correlation, sampleSize);
+                
+                const trace1 = {
+                    x: methods,
+                    y: performance,
+                    type: 'bar',
+                    marker: {
+                        color: ['#ef4444', '#3b82f6', '#f59e0b', '#10b981', '#8b5cf6']
+                    },
+                    text: performance.map(p => p.toFixed(3)),
+                    textposition: 'auto'
+                };
+
+                const layout = {
+                    title: `Relative Performance by Method<br><sub>Sparsity: ${sparsity.toFixed(1)}, Correlation: ${correlation.toFixed(1)}, n = ${sampleSize}</sub>`,
+                    yaxis: { title: 'Relative Performance (higher is better)' },
+                    showlegend: false,
+                    margin: { t: 80, b: 60, l: 60, r: 40 }
+                };
+
+                Plotly.newPlot('method-comparison-plot', [trace1], layout, {responsive: true});
+            }
+
+            function calculatePerformance(sparsity, correlation, n) {
+                // Simulate performance based on characteristics
+                return [
+                    0.5 + correlation * 0.3,           // OLS
+                    0.8 + correlation * 0.4 - sparsity * 0.2,  // Ridge
+                    0.7 + sparsity * 0.5 - correlation * 0.1,  // LASSO
+                    0.75 + correlation * 0.2 + sparsity * 0.3, // Elastic Net
+                    0.85 + correlation * 0.1 + sparsity * 0.1  // James-Stein
+                ];
+            }
+
+            sparsitySlider.addEventListener('input', updateDemo);
+            correlationSlider.addEventListener('input', updateDemo);
+            sampleSlider.addEventListener('input', updateDemo);
+            
+            updateDemo();
+        }
+
+        function initializeScrollProgress() {
+            const progressBar = document.getElementById('progressBar');
+            
+            window.addEventListener('scroll', function() {
+                const scrollTop = window.pageYOffset;
+                const docHeight = document.body.scrollHeight - window.innerHeight;
+                const scrollPercent = (scrollTop / docHeight) * 100;
+                
+                progressBar.style.width = scrollPercent + '%';
+            });
+        }
+
+        function initializeAnimations() {
+            // Animate content cards on scroll
+            const cards = document.querySelectorAll('.content-card, .advanced-topic');
+            
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach((entry, index) => {
+                    if (entry.isIntersecting) {
+                        anime({
+                            targets: entry.target,
+                            translateY: [30, 0],
+                            opacity: [0, 1],
+                            duration: 600,
+                            delay: index * 100,
+                            easing: 'easeOutQuart'
+                        });
+                    }
+                });
+            }, { threshold: 0.1 });
+
+            cards.forEach(card => observer.observe(card));
+            
+            // Animate prior comparison cards
+            const priorCards = document.querySelectorAll('.prior-card');
+            priorCards.forEach((card, index) => {
+                anime({
+                    targets: card,
+                    scale: [0.8, 1],
+                    opacity: [0, 1],
+                    duration: 800,
+                    delay: index * 200,
+                    easing: 'easeOutElastic(1, .8)'
+                });
+            });
+        }
+    </script>
+</body>
+</html>

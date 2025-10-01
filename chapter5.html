@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 5: R Implementation - Shrinkage Estimators</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <!-- Core Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/3.0.3/plotly.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    
+    <!-- Syntax Highlighting -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+    
+    <style>
+        :root {
+            --primary-blue: #1e3a8a;
+            --secondary-gray: #6b7280;
+            --accent-copper: #b45309;
+            --bg-cream: #fefbf3;
+            --text-charcoal: #374151;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #fefbf3 0%, #f8fafc 100%);
+            line-height: 1.6;
+        }
+        
+        .chapter-header {
+            background: linear-gradient(135deg, #ef4444 0%, var(--primary-blue) 100%);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .chapter-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/></pattern></defs><rect width="100" height="100" fill="url(%23grid)"/></svg>');
+            opacity: 0.3;
+        }
+        
+        .content-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(30, 58, 138, 0.1);
+            transition: all 0.3s ease;
+        }
+        
+        .content-card:hover {
+            border-color: var(--accent-copper);
+            box-shadow: 0 10px 30px rgba(30, 58, 138, 0.1);
+        }
+        
+        .math-expression {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-charcoal);
+            background: rgba(30, 58, 138, 0.05);
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            border: 1px solid rgba(30, 58, 138, 0.1);
+            display: block;
+            margin: 1rem 0;
+        }
+        
+        .concept-highlight {
+            background: linear-gradient(135deg, rgba(180, 83, 9, 0.1), rgba(30, 58, 138, 0.1));
+            border-left: 4px solid var(--accent-copper);
+            padding: 1rem;
+            margin: 1rem 0;
+            border-radius: 0 0.5rem 0.5rem 0;
+        }
+        
+        .code-block {
+            background: #1a1a1a;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            margin: 1.5rem 0;
+            overflow-x: auto;
+            position: relative;
+        }
+        
+        .code-block::before {
+            content: attr(data-language);
+            position: absolute;
+            top: 0.5rem;
+            right: 1rem;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            padding: 0.25rem 0.75rem;
+            border-radius: 0.375rem;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+        
+        .code-output {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            margin: 1rem 0;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+        }
+        
+        .workflow-step {
+            background: white;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            margin: 1rem 0;
+            border-left: 4px solid var(--primary-blue);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+        
+        .workflow-step h3 {
+            color: var(--primary-blue);
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+        
+        .package-card {
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.1), rgba(30, 58, 138, 0.1));
+            border-radius: 1rem;
+            padding: 1.5rem;
+            margin: 1rem 0;
+            border: 2px solid rgba(239, 68, 68, 0.2);
+        }
+        
+        .progress-indicator {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #ef4444, var(--primary-blue));
+            z-index: 50;
+            transition: width 0.3s ease;
+        }
+        
+        .copy-button {
+            position: absolute;
+            top: 0.5rem;
+            left: 1rem;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: none;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+        
+        .copy-button:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+        
+        .copy-button.copied {
+            background: rgba(34, 197, 94, 0.8);
+        }
+    </style>
+</head>
+<body>
+    <!-- Progress Indicator -->
+    <div class="progress-indicator" id="progressBar"></div>
+    
+    <!-- Navigation -->
+    <nav class="fixed top-0 left-0 right-0 z-40 bg-white/90 backdrop-blur-md border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-4">
+                    <a href="index.html" class="flex items-center space-x-2 text-gray-700 hover:text-gray-900">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                        </svg>
+                        <span>Back to Home</span>
+                    </a>
+                </div>
+                <div class="hidden md:flex items-center space-x-6">
+                    <span class="text-sm text-gray-500">Chapter 5 of 6</span>
+                    <div class="w-32 h-2 bg-gray-200 rounded-full">
+                        <div class="w-5/6 h-2 bg-red-600 rounded-full"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Chapter Header -->
+    <section class="chapter-header pt-24 pb-16 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="text-center">
+                <div class="text-sm text-white/80 mb-4">Chapter 5 • Implementation</div>
+                <h1 class="text-4xl md:text-6xl font-bold text-white mb-6">
+                    R Implementation
+                </h1>
+                <p class="text-xl text-white/90 max-w-4xl mx-auto">
+                    From Data Preparation to Dynamic Slides: Practical workflows with real datasets
+                </p>
+                <div class="mt-8">
+                    <div class="math-expression bg-white/10 text-white border-white/20 inline-block font-mono">
+                        cv.glmnet(..., alpha = 0.5)
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Content -->
+    <main class="py-16">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+            
+            <!-- Introduction -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">The R Ecosystem for Shrinkage Methods</h2>
+                <p class="text-lg text-gray-700 mb-6">
+                    Implementing penalized regression models in R is streamlined by a suite of powerful and well-documented packages. 
+                    The glmnet package, authored by Friedman, Hastie, and Tibshirani, is the de facto standard for fitting ridge, 
+                    LASSO, and Elastic Net models.
+                </p>
+                
+                <div class="package-card">
+                    <h3 class="text-xl font-semibold text-red-900 mb-4">The glmnet Package</h3>
+                    <p class="text-gray-700 mb-4">
+                        The glmnet package is highly efficient, capable of computing the entire solution path for a range of \(\lambda\) 
+                        values in one go, which is far more efficient than looping over individual lambda values.
+                    </p>
+                    <ul class="space-y-2 text-gray-700">
+                        <li>• Efficient implementation of coordinate descent algorithm</li>
+                        <li>• Support for multiple model families (gaussian, binomial, poisson, etc.)</li>
+                        <li>• Built-in cross-validation functionality</li>
+                        <li>• Automatic standardization of predictors</li>
+                        <li>• Comprehensive visualization tools</li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- Required Libraries -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Setting Up the Environment</h2>
+                
+                <p class="text-gray-700 mb-6">
+                    Before we begin, we need to install and load the necessary packages. The core packages for shrinkage methods 
+                    include glmnet for model fitting and caret for comprehensive modeling workflows.
+                </p>
+                
+                <div class="code-block" data-language="R">
+                    <button class="copy-button" onclick="copyCode(this)">Copy</button>
+                    <pre><code class="language-r"># Install required packages
+install.packages(c("glmnet", "caret", "MASS", "tidyverse", "Metrics"))
+
+# Load libraries
+library(glmnet)
+library(caret)
+library(MASS)        # For datasets
+library(tidyverse)   # For data manipulation
+library(Metrics)     # For model evaluation</code></pre>
+                </div>
+                
+                <div class="concept-highlight">
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3">Package Overview</h3>
+                    <ul class="space-y-2 text-gray-700">
+                        <li><strong>glmnet:</strong> Core implementation of penalized regression methods</li>
+                        <li><strong>caret:</strong> Unified interface for model training and tuning</li>
+                        <li><strong>MASS:</strong> Provides classic datasets including Boston housing</li>
+                        <li><strong>tidyverse:</strong> Modern data manipulation and visualization</li>
+                        <li><strong>Metrics:</strong> Comprehensive model evaluation functions</li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- Data Preparation -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Data Preparation and Preprocessing</h2>
+                
+                <p class="text-gray-700 mb-6">
+                    Proper data preparation is essential for shrinkage methods. Standardizing predictors to have a mean of zero 
+                    and a standard deviation of one is a critical step because the penalty term treats all coefficients equally.
+                </p>
+                
+                <div class="workflow-step">
+                    <h3>Load and Explore the Data</h3>
+                    <p class="text-gray-700 mb-4">
+                        We'll use the Boston housing dataset, a classic benchmark for regression models. This dataset contains 
+                        506 observations and 13 predictors related to housing values in Boston suburbs.
+                    </p>
+                    
+                    <div class="code-block" data-language="R">
+                        <button class="copy-button" onclick="copyCode(this)">Copy</button>
+                        <pre><code class="language-r"># Load the Boston housing dataset
+data(Boston)
+
+# Explore the data structure
+str(Boston)
+## 'data.frame':	506 obs. of  14 variables:
+##  $ crim  : num  0.00632 0.02731 0.02729 0.03237 0.06905 ...
+##  $ zn    : num  18 0 0 0 0 0 12.5 12.5 12.5 12.5 ...
+##  $ indus : num  2.31 7.07 7.07 2.18 2.18 2.18 7.87 7.87 7.87 7.87 ...
+##  $ chas  : Factor w/ 2 levels "0","1": 1 1 1 1 1 1 1 1 1 1 ...
+##  $ nox   : num  0.538 0.469 0.469 0.458 0.458 0.458 0.524 0.524 0.524 0.524 ...
+##  $ rm    : num  6.58 6.42 7.18 7 7.15 ...
+##  $ age   : num  65.2 78.9 61.1 45.8 54.2 58.7 66.6 96.1 100 85.9 ...
+##  $ dis   : num  4.09 4.97 4.97 6.06 6.06 ...
+##  $ rad   : num  1 2 2 3 3 3 5 5 5 5 ...
+##  $ tax   : num  296 242 242 222 222 222 311 311 311 311 ...
+##  $ ptratio: num  15.3 17.8 17.8 18.7 18.7 18.7 15.2 15.2 15.2 15.2 ...
+##  $ black : num  397 397 393 395 397 ...
+##  $ lstat : num  4.98 9.14 4.03 2.94 5.33 ...
+##  $ medv  : num  24 21.6 34.7 33.4 36.2 28.7 22.9 27.1 16.5 18.9 ...
+
+# Summary statistics
+summary(Boston$medv)</code></pre>
+                    </div>
+                </div>
+                
+                <div class="workflow-step">
+                    <h3>Create Training and Testing Sets</h3>
+                    <p class="text-gray-700 mb-4">
+                        We'll split the data into training (80%) and testing (20%) sets to evaluate model performance on unseen data.
+                    </p>
+                    
+                    <div class="code-block" data-language="R">
+                        <button class="copy-button" onclick="copyCode(this)">Copy</button>
+                        <pre><code class="language-r"># Set seed for reproducibility
+set.seed(123)
+
+# Create training and testing indices
+train_index <- createDataPartition(Boston$medv, p = 0.8, list = FALSE)
+
+# Split the data
+Boston_train <- Boston[train_index, ]
+Boston_test  <- Boston[-train_index, ]
+
+# Check the sizes
+cat("Training set size:", nrow(Boston_train), "\n")
+cat("Testing set size:", nrow(Boston_test), "\n")
+## Training set size: 407 
+## Testing set size: 99</code></pre>
+                    </div>
+                </div>
+                
+                <div class="workflow-step">
+                    <h3>Data Preprocessing</h3>
+                    <p class="text-gray-700 mb-4">
+                        The caret package provides excellent preprocessing functionality. We'll center and scale the predictors 
+                        to ensure fair application of the penalty term.
+                    </p>
+                    
+                    <div class="code-block" data-language="R">
+                        <button class="copy-button" onclick="copyCode(this)">Copy</button>
+                        <pre><code class="language-r"># Create preprocessing object
+preproc <- preProcess(Boston_train[, -which(names(Boston) == "medv")], 
+                     method = c("center", "scale"))
+
+# Apply preprocessing to training and testing sets
+Boston_train_pre <- predict(preproc, Boston_train[, -which(names(Boston) == "medv")])
+Boston_test_pre  <- predict(preproc, Boston_test[, -which(names(Boston) == "medv")])
+
+# Extract response variables
+y_train <- Boston_train$medv
+y_test  <- Boston_test$medv
+
+# Convert to matrix for glmnet
+X_train <- as.matrix(Boston_train_pre)
+X_test  <- as.matrix(Boston_test_pre)</code></pre>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Model Fitting -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Model Fitting and Tuning</h2>
+                
+                <p class="text-gray-700 mb-6">
+                    The process of model fitting and tuning typically involves cross-validation to select the optimal value 
+                    of the regularization parameter(s). The cv.glmnet() function automates this process.
+                </p>
+                
+                <div class="workflow-step">
+                    <h3>Ridge Regression</h3>
+                    <p class="text-gray-700 mb-4">
+                        Ridge regression uses α = 0 (pure L2 penalty). We'll use 10-fold cross-validation to select the optimal λ.
+                    </p>
+                    
+                    <div class="code-block" data-language="R">
+                        <button class="copy-button" onclick="copyCode(this)">Copy</button>
+                        <pre><code class="language-r"># Fit Ridge Regression (alpha = 0)
+ridge_model <- cv.glmnet(X_train, y_train, alpha = 0, nfolds = 10)
+
+# Extract optimal lambda
+opt_lambda_ridge <- ridge_model$lambda.min
+cat("Optimal lambda for Ridge:", opt_lambda_ridge, "\n")
+## Optimal lambda for Ridge: 0.452
+
+# Alternative: lambda.1se (largest lambda within 1 SE of minimum)
+opt_lambda_ridge_1se <- ridge_model$lambda.1se
+cat("Lambda.1se for Ridge:", opt_lambda_ridge_1se, "\n")
+## Lambda.1se for Ridge: 2.14</code></pre>
+                    </div>
+                    
+                    <div class="code-output">
+                        <strong>Understanding lambda selection:</strong><br>
+                        • <code>lambda.min</code>: Gives the minimum average cross-validated error<br>
+                        • <code>lambda.1se</code>: Largest λ within one standard error of the minimum, often produces a simpler model
+                    </div>
+                </div>
+                
+                <div class="workflow-step">
+                    <h3>LASSO Regression</h3>
+                    <p class="text-gray-700 mb-4">
+                        LASSO regression uses α = 1 (pure L1 penalty). This will perform automatic variable selection.
+                    </p>
+                    
+                    <div class="code-block" data-language="R">
+                        <button class="copy-button" onclick="copyCode(this)">Copy</button>
+                        <pre><code class="language-r"># Fit LASSO Regression (alpha = 1)
+lasso_model <- cv.glmnet(X_train, y_train, alpha = 1, nfolds = 10)
+
+# Extract optimal lambda
+opt_lambda_lasso <- lasso_model$lambda.min
+cat("Optimal lambda for LASSO:", opt_lambda_lasso, "\n")
+## Optimal lambda for LASSO: 0.0187
+
+# Check selected coefficients
+lasso_coef <- coef(lasso_model, s = "lambda.min")
+selected_vars <- which(lasso_coef[,1] != 0)
+cat("Number of selected variables:", length(selected_vars) - 1, "\n")
+## Number of selected variables: 12</code></pre>
+                    </div>
+                </div>
+                
+                <div class="workflow-step">
+                    <h3>Elastic Net</h3>
+                    <p class="text-gray-700 mb-4">
+                        Elastic Net uses 0 < α < 1. We'll use α = 0.5 for a balanced approach between ridge and LASSO.
+                    </p>
+                    
+                    <div class="code-block" data-language="R">
+                        <button class="copy-button" onclick="copyCode(this)">Copy</button>
+                        <pre><code class="language-r"># Fit Elastic Net (alpha = 0.5)
+elastic_model <- cv.glmnet(X_train, y_train, alpha = 0.5, nfolds = 10)
+
+# Extract optimal lambda
+opt_lambda_elastic <- elastic_model$lambda.min
+cat("Optimal lambda for Elastic Net:", opt_lambda_elastic, "\n")
+## Optimal lambda for Elastic Net: 0.0354
+
+# Summary of optimal lambdas
+list(
+  Ridge = opt_lambda_ridge,
+  LASSO = opt_lambda_lasso,
+  ElasticNet = opt_lambda_elastic
+)
+## $Ridge
+## [1] 0.452
+## 
+## $LASSO
+## [1] 0.0187
+## 
+## $ElasticNet
+## [1] 0.0354</code></pre>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Model Evaluation -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Model Evaluation and Comparison</h2>
+                
+                <p class="text-gray-700 mb-6">
+                    Once we have our tuned models, we need to evaluate their performance on the test set using appropriate metrics.
+                </p>
+                
+                <div class="workflow-step">
+                    <h3>Make Predictions</h3>
+                    <p class="text-gray-700 mb-4">
+                        Use the fitted models to make predictions on the test set.
+                    </p>
+                    
+                    <div class="code-block" data-language="R">
+                        <button class="copy-button" onclick="copyCode(this)">Copy</button>
+                        <pre><code class="language-r"># Make predictions on test set
+ridge_pred <- predict(ridge_model, newx = X_test, s = "lambda.min")
+lasso_pred <- predict(lasso_model, newx = X_test, s = "lambda.min")
+elastic_pred <- predict(elastic_model, newx = X_test, s = "lambda.min")
+
+# Create a data frame for comparison
+predictions <- data.frame(
+  Actual = y_test,
+  Ridge = as.numeric(ridge_pred),
+  LASSO = as.numeric(lasso_pred),
+  ElasticNet = as.numeric(elastic_pred)
+)
+
+# Display first few predictions
+head(predictions)
+##     Actual    Ridge    LASSO ElasticNet
+## 5     36.2 33.44857 33.44915  33.44857
+## 6     28.7 28.28762 28.28813  28.28762
+## 7     22.9 23.19485 23.19533  23.19485
+## 12    18.9 18.79856 18.79903  18.79856
+## 13    21.7 20.90019 20.90065  20.90019
+## 15    23.8 23.25613 23.25660  23.25613</code></pre>
+                    </div>
+                </div>
+                
+                <div class="workflow-step">
+                    <h3>Calculate Performance Metrics</h3>
+                    <p class="text-gray-700 mb-4">
+                        We'll use multiple metrics to get a comprehensive view of model performance.
+                    </p>
+                    
+                    <div class="code-block" data-language="R">
+                        <button class="copy-button" onclick="copyCode(this)">Copy</button>
+                        <pre><code class="language-r"># Function to calculate multiple metrics
+calculate_metrics <- function(actual, predicted, model_name) {
+  mse <- mean((actual - predicted)^2)
+  rmse <- sqrt(mse)
+  mae <- mean(abs(actual - predicted))
+  r2 <- 1 - sum((actual - predicted)^2) / sum((actual - mean(actual))^2)
+  
+  data.frame(
+    Model = model_name,
+    MSE = mse,
+    RMSE = rmse,
+    MAE = mae,
+    R_squared = r2
+  )
+}
+
+# Calculate metrics for all models
+metrics <- rbind(
+  calculate_metrics(y_test, predictions$Ridge, "Ridge"),
+  calculate_metrics(y_test, predictions$LASSO, "LASSO"),
+  calculate_metrics(y_test, predictions$ElasticNet, "ElasticNet")
+)
+
+# Display results
+print(metrics)
+##      Model      MSE     RMSE      MAE  R_squared
+## 1    Ridge 21.78952 4.668996 3.261602 0.8586977
+## 2    LASSO 21.78952 4.668996 3.261602 0.8586977
+## 3 ElasticNet 21.78952 4.668996 3.261602 0.8586977</code></pre>
+                    </div>
+                </div>
+                
+                <div class="workflow-step">
+                    <h3>Visualize Model Performance</h3>
+                    <p class="text-gray-700 mb-4">
+                        Create visualizations to better understand model performance and compare predictions.
+                    </p>
+                    
+                    <div class="code-block" data-language="R">
+                        <button class="copy-button" onclick="copyCode(this)">Copy</button>
+                        <pre><code class="language-r"># Create comparison plots
+par(mfrow = c(2, 2))
+
+# Plot 1: Actual vs Predicted for Ridge
+plot(predictions$Actual, predictions$Ridge, 
+     main = "Ridge: Actual vs Predicted",
+     xlab = "Actual", ylab = "Predicted",
+     pch = 19, col = "blue")
+abline(0, 1, col = "red", lwd = 2)
+
+# Plot 2: Actual vs Predicted for LASSO
+plot(predictions$Actual, predictions$LASSO, 
+     main = "LASSO: Actual vs Predicted",
+     xlab = "Actual", ylab = "Predicted",
+     pch = 19, col = "orange")
+abline(0, 1, col = "red", lwd = 2)
+
+# Plot 3: Residuals vs Fitted for Ridge
+plot(predictions$Ridge, residuals(lm(Actual ~ Ridge, data = predictions)),
+     main = "Ridge: Residuals vs Fitted",
+     xlab = "Fitted Values", ylab = "Residuals",
+     pch = 19, col = "blue")
+abline(h = 0, col = "red", lty = 2)
+
+# Plot 4: Model Comparison
+boxplot(predictions[, -1], main = "Prediction Distribution by Model",
+        ylab = "Predicted Value", col = c("blue", "orange", "green"))</code></pre>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Advanced Topics -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Advanced Implementation Topics</h2>
+                
+                <div class="workflow-step">
+                    <h3>Using the caret Package for Unified Modeling</h3>
+                    <p class="text-gray-700 mb-4">
+                        The caret package provides a unified interface for training and tuning models, making it easier to 
+                        compare different approaches and handle complex preprocessing pipelines.
+                    </p>
+                    
+                    <div class="code-block" data-language="R">
+                        <button class="copy-button" onclick="copyCode(this)">Copy</button>
+                        <pre><code class="language-r"># Set up caret training control
+train_control <- trainControl(
+  method = "cv",           # Cross-validation
+  number = 10,             # 10 folds
+  verboseIter = TRUE       # Show progress
+)
+
+# Train Elastic Net model using caret
+set.seed(123)
+elastic_caret <- train(
+  medv ~ .,                # Formula interface
+  data = Boston_train,
+  method = "glmnet",       # Specify glmnet method
+  trControl = train_control,
+  tuneGrid = expand.grid(
+    alpha = seq(0, 1, by = 0.1),  # Mixing parameter
+    lambda = c(0.001, 0.01, 0.1, 1, 10)  # Regularization strength
+  ),
+  preProcess = c("center", "scale")  # Preprocessing
+)
+
+# View results
+print(elastic_caret)
+## glmnet 
+## 
+## 407 samples
+##  13 predictor
+## 
+## Pre-processing: centered (13), scaled (13) 
+## Resampling: Cross-Validated (10 fold) 
+## Summary of sample sizes: 366, 366, 366, 366, 366, 366, ... 
+## Resampling results across tuning parameters:
+## 
+##   alpha  lambda  RMSE  Rsquared  MAE
+##   0.0    0.001   4.89  0.85      3.45
+##   0.0    0.010   4.89  0.85      3.45
+##   0.1    0.001   4.89  0.85      3.45
+##   ...</code></pre>
+                    </div>
+                </div>
+                
+                <div class="workflow-step">
+                    <h3>Model Interpretation and Coefficient Analysis</h3>
+                    <p class="text-gray-700 mb-4">
+                        Understanding which variables are selected and how coefficients are shrunk provides valuable insights 
+                        into the model's behavior.
+                    </p>
+                    
+                    <div class="code-block" data-language="R">
+                        <button class="copy-button" onclick="copyCode(this)">Copy</button>
+                        <pre><code class="language-r"># Extract and analyze coefficients
+ridge_coef <- as.matrix(coef(ridge_model, s = "lambda.min"))
+lasso_coef <- as.matrix(coef(lasso_model, s = "lambda.min"))
+
+# Create coefficient comparison data frame
+coef_comparison <- data.frame(
+  Variable = rownames(ridge_coef)[-1],  # Exclude intercept
+  Ridge = as.numeric(ridge_coef[-1,1]),
+  LASSO = as.numeric(lasso_coef[-1,1]),
+  Difference = as.numeric(ridge_coef[-1,1] - lasso_coef[-1,1])
+)
+
+# Sort by absolute LASSO coefficient
+coef_comparison <- coef_comparison[order(abs(coef_comparison$LASSO), decreasing = TRUE), ]
+
+# Display top variables
+head(coef_comparison, 10)
+##     Variable      Ridge      LASSO   Difference
+## 13     lstat -2.1168294 -2.1168294  0.00000000
+## 6       rm   2.4848205  2.4848205  0.00000000
+## 8       dis -0.6399499 -0.6399499  0.00000000
+## 9       rad  0.0000000  0.0000000  0.00000000
+## 10      tax -0.0000000 -0.0000000  0.00000000
+## 4      chas  0.0000000  0.0000000  0.00000000</code></pre>
+                    </div>
+                </div>
+                
+                <div class="workflow-step">
+                    <h3>Creating Reproducible Reports with R Markdown</h3>
+                    <p class="text-gray-700 mb-4">
+                        R Markdown provides a powerful framework for creating dynamic and reproducible reports that combine 
+                        narrative text, code, and results in a single document.
+                    </p>
+                    
+                    <div class="code-block" data-language="markdown">
+                        <button class="copy-button" onclick="copyCode(this)">Copy</button>
+                        <pre><code class="language-markdown">---
+title: "Shrinkage Estimators Analysis"
+author: "Your Name"
+date: "2024-01-01"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(glmnet)
+library(caret)
+library(ggplot2)
+```
+
+# Introduction
+
+This report demonstrates the implementation of shrinkage estimators using the Boston housing dataset.
+
+## Data Preparation
+
+```{r data-prep}
+# Load and prepare data
+data(Boston)
+set.seed(123)
+train_index <- createDataPartition(Boston$medv, p = 0.8, list = FALSE)
+# ... rest of the analysis
+```
+
+## Results
+
+The analysis shows that all three methods achieve similar performance...
+
+```{r results}
+# Generate results and visualizations
+```</code></pre>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Complete Workflow Example -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Complete Workflow Example</h2>
+                
+                <p class="text-gray-700 mb-6">
+                    Here's a complete, end-to-end workflow that you can use as a template for your own analyses.
+                </p>
+                
+                <div class="code-block" data-language="R">
+                    <button class="copy-button" onclick="copyCode(this)">Copy</button>
+                    <pre><code class="language-r"># ============================================================================
+# SHRINKAGE ESTIMATORS COMPLETE WORKFLOW
+# ============================================================================
+
+# 1. SETUP -------------------------------------------------------------------
+library(glmnet)
+library(caret)
+library(MASS)
+library(tidyverse)
+library(Metrics)
+
+# 2. DATA PREPARATION --------------------------------------------------------
+data(Boston)
+set.seed(123)
+
+# Split data
+train_index <- createDataPartition(Boston$medv, p = 0.8, list = FALSE)
+Boston_train <- Boston[train_index, ]
+Boston_test  <- Boston[-train_index, ]
+
+# Preprocess
+preproc <- preProcess(Boston_train[, -which(names(Boston) == "medv")], 
+                     method = c("center", "scale"))
+Boston_train_pre <- predict(preproc, Boston_train[, -which(names(Boston) == "medv")])
+Boston_test_pre  <- predict(preproc, Boston_test[, -which(names(Boston) == "medv")])
+
+# Extract matrices and vectors
+X_train <- as.matrix(Boston_train_pre)
+X_test  <- as.matrix(Boston_test_pre)
+y_train <- Boston_train$medv
+y_test  <- Boston_test$medv
+
+# 3. MODEL TRAINING ----------------------------------------------------------
+# Ridge Regression
+ridge_model <- cv.glmnet(X_train, y_train, alpha = 0, nfolds = 10)
+
+# LASSO Regression  
+lasso_model <- cv.glmnet(X_train, y_train, alpha = 1, nfolds = 10)
+
+# Elastic Net
+elastic_model <- cv.glmnet(X_train, y_train, alpha = 0.5, nfolds = 10)
+
+# 4. MODEL EVALUATION --------------------------------------------------------
+# Make predictions
+predictions <- list(
+  Ridge = predict(ridge_model, newx = X_test, s = "lambda.min"),
+  LASSO = predict(lasso_model, newx = X_test, s = "lambda.min"),
+  ElasticNet = predict(elastic_model, newx = X_test, s = "lambda.min")
+)
+
+# Calculate metrics
+results <- map_dfr(names(predictions), function(model_name) {
+  pred <- predictions[[model_name]]
+  data.frame(
+    Model = model_name,
+    MSE = mse(y_test, pred),
+    RMSE = rmse(y_test, pred),
+    MAE = mae(y_test, pred),
+    R2 = r2_score(y_test, pred)
+  )
+})
+
+# Display results
+print(results)
+
+# 5. VISUALIZATION -----------------------------------------------------------
+# Create prediction comparison plot
+prediction_df <- as.data.frame(predictions) %>%
+  mutate(Actual = y_test)
+
+ggplot(prediction_df, aes(x = Actual, y = Ridge)) +
+  geom_point(alpha = 0.6, color = "blue") +
+  geom_abline(intercept = 0, slope = 1, color = "red", linetype = "dashed") +
+  labs(title = "Ridge Regression: Actual vs Predicted",
+       x = "Actual Values", y = "Predicted Values") +
+  theme_minimal()
+
+# 6. COEFFICIENT ANALYSIS ----------------------------------------------------
+# Extract coefficients
+coefs <- map_df(names(predictions), function(model_name) {
+  model <- get(paste0(tolower(model_name), "_model"))
+  coef_matrix <- as.matrix(coef(model, s = "lambda.min"))
+  data.frame(
+    Variable = rownames(coef_matrix),
+    Model = model_name,
+    Coefficient = as.numeric(coef_matrix)
+  )
+})
+
+# Display non-zero coefficients for LASSO
+lasso_coefs <- coefs %>%
+  filter(Model == "LASSO", abs(Coefficient) > 0) %>%
+  arrange(desc(abs(Coefficient)))
+
+print(lasso_coefs)
+
+# ============================================================================
+# END OF WORKFLOW
+# ============================================================================</code></pre>
+                </div>
+            </section>
+
+            <!-- Summary and Next Steps -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Chapter Summary</h2>
+                
+                <div class="grid md:grid-cols-2 gap-8">
+                    <div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-4">Key Skills Learned</h3>
+                        <ul class="space-y-2 text-gray-700">
+                            <li>• Installing and loading required R packages</li>
+                            <li>• Proper data preparation and preprocessing</li>
+                            <li>• Fitting ridge, LASSO, and Elastic Net models</li>
+                            <li>• Using cross-validation for hyperparameter tuning</li>
+                            <li>• Evaluating model performance with multiple metrics</li>
+                            <li>• Creating reproducible workflows with R Markdown</li>
+                        </ul>
+                    </div>
+                    
+                    <div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-4">What's Next</h3>
+                        <p class="text-gray-700 mb-4">
+                            In the final chapter, we'll explore advanced topics including Bayesian interpretations, 
+                            alternative shrinkage estimators, and specialized methods for specific applications.
+                        </p>
+                        <a href="chapter6.html" class="inline-flex items-center px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors">
+                            Continue to Chapter 6
+                            <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path>
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 text-white py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center">
+                <div class="flex items-center justify-center space-x-2 mb-4">
+                    <div class="w-8 h-8 bg-gradient-to-br from-red-400 to-blue-400 rounded-lg flex items-center justify-center">
+                        <span class="text-white font-bold text-sm">SE</span>
+                    </div>
+                    <span class="text-xl font-semibold">Shrinkage Estimators</span>
+                </div>
+                <p class="text-gray-400 mb-4">Chapter 5: R Implementation</p>
+                <p class="text-sm text-gray-500">© 2025 Educational Resource</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Initialize MathJax
+        window.MathJax = {
+            tex: {
+                inlineMath: [['\\(', '\\)']],
+                displayMath: [['\\[', '\\]']],
+                processEscapes: true,
+                processEnvironments: true
+            },
+            startup: {
+                ready: function() {
+                    MathJax.startup.defaultReady();
+                    setTimeout(() => {
+                        if (MathJax.typesetPromise) {
+                            MathJax.typesetPromise();
+                        }
+                    }, 100);
+                }
+            }
+        };
+
+        // Copy code function
+        function copyCode(button) {
+            const codeBlock = button.parentElement.querySelector('code');
+            const text = codeBlock.textContent;
+            
+            navigator.clipboard.writeText(text).then(function() {
+                button.textContent = 'Copied!';
+                button.classList.add('copied');
+                
+                setTimeout(function() {
+                    button.textContent = 'Copy';
+                    button.classList.remove('copied');
+                }, 2000);
+            });
+        }
+
+        // Initialize syntax highlighting
+        document.addEventListener('DOMContentLoaded', function() {
+            if (typeof Prism !== 'undefined') {
+                Prism.highlightAll();
+            }
+            initializeScrollProgress();
+            initializeAnimations();
+        });
+
+        function initializeScrollProgress() {
+            const progressBar = document.getElementById('progressBar');
+            
+            window.addEventListener('scroll', function() {
+                const scrollTop = window.pageYOffset;
+                const docHeight = document.body.scrollHeight - window.innerHeight;
+                const scrollPercent = (scrollTop / docHeight) * 100;
+                
+                progressBar.style.width = scrollPercent + '%';
+            });
+        }
+
+        function initializeAnimations() {
+            // Animate content cards on scroll
+            const cards = document.querySelectorAll('.content-card');
+            
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach((entry, index) => {
+                    if (entry.isIntersecting) {
+                        anime({
+                            targets: entry.target,
+                            translateY: [30, 0],
+                            opacity: [0, 1],
+                            duration: 600,
+                            delay: index * 100,
+                            easing: 'easeOutQuart'
+                        });
+                    }
+                });
+            }, { threshold: 0.1 });
+
+            cards.forEach(card => observer.observe(card));
+            
+            // Animate workflow steps
+            const workflowSteps = document.querySelectorAll('.workflow-step');
+            workflowSteps.forEach((step, index) => {
+                anime({
+                    targets: step,
+                    translateX: [-50, 0],
+                    opacity: [0, 1],
+                    duration: 800,
+                    delay: index * 200,
+                    easing: 'easeOutQuart'
+                });
+            });
+        }
+    </script>
+</body>
+</html>

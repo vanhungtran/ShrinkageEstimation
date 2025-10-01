@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 4: Model Comparison and Evaluation - Shrinkage Estimators</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <!-- Core Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/3.0.3/plotly.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    
+    <style>
+        :root {
+            --primary-blue: #1e3a8a;
+            --secondary-gray: #6b7280;
+            --accent-copper: #b45309;
+            --bg-cream: #fefbf3;
+            --text-charcoal: #374151;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #fefbf3 0%, #f8fafc 100%);
+            line-height: 1.6;
+        }
+        
+        .chapter-header {
+            background: linear-gradient(135deg, #8b5cf6 0%, var(--primary-blue) 100%);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .chapter-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/></pattern></defs><rect width="100" height="100" fill="url(%23grid)"/></svg>');
+            opacity: 0.3;
+        }
+        
+        .content-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(30, 58, 138, 0.1);
+            transition: all 0.3s ease;
+        }
+        
+        .content-card:hover {
+            border-color: var(--accent-copper);
+            box-shadow: 0 10px 30px rgba(30, 58, 138, 0.1);
+        }
+        
+        .math-expression {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-charcoal);
+            background: rgba(30, 58, 138, 0.05);
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            border: 1px solid rgba(30, 58, 138, 0.1);
+            display: block;
+            margin: 1rem 0;
+        }
+        
+        .concept-highlight {
+            background: linear-gradient(135deg, rgba(180, 83, 9, 0.1), rgba(30, 58, 138, 0.1));
+            border-left: 4px solid var(--accent-copper);
+            padding: 1rem;
+            margin: 1rem 0;
+            border-radius: 0 0.5rem 0.5rem 0;
+        }
+        
+        .metric-table {
+            background: white;
+            border-radius: 0.75rem;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        }
+        
+        .metric-table th {
+            background: linear-gradient(135deg, var(--primary-blue), var(--secondary-gray));
+            color: white;
+            padding: 1rem;
+            font-weight: 600;
+        }
+        
+        .metric-table td {
+            padding: 1rem;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        
+        .metric-table tr:hover {
+            background: rgba(30, 58, 138, 0.05);
+        }
+        
+        .interactive-demo {
+            background: rgba(255, 255, 255, 0.98);
+            border: 2px solid rgba(30, 58, 138, 0.2);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            margin: 2rem 0;
+        }
+        
+        .metric-comparison {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin: 2rem 0;
+        }
+        
+        .metric-card {
+            background: white;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            border: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .metric-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        
+        .metric-card.mse { border-color: #ef4444; }
+        .metric-card.rmse { border-color: #f97316; }
+        .metric-card.mae { border-color: #eab308; }
+        .metric-card.r2 { border-color: #22c55e; }
+        .metric-card.mape { border-color: #3b82f6; }
+        
+        .progress-indicator {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #8b5cf6, var(--primary-blue));
+            z-index: 50;
+            transition: width 0.3s ease;
+        }
+        
+        .formula-derivation {
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.1), rgba(30, 58, 138, 0.1));
+            border-radius: 1rem;
+            padding: 2rem;
+            margin: 2rem 0;
+        }
+    </style>
+</head>
+<body>
+    <!-- Progress Indicator -->
+    <div class="progress-indicator" id="progressBar"></div>
+    
+    <!-- Navigation -->
+    <nav class="fixed top-0 left-0 right-0 z-40 bg-white/90 backdrop-blur-md border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-4">
+                    <a href="index.html" class="flex items-center space-x-2 text-gray-700 hover:text-gray-900">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                        </svg>
+                        <span>Back to Home</span>
+                    </a>
+                </div>
+                <div class="hidden md:flex items-center space-x-6">
+                    <span class="text-sm text-gray-500">Chapter 4 of 6</span>
+                    <div class="w-32 h-2 bg-gray-200 rounded-full">
+                        <div class="w-4/6 h-2 bg-purple-600 rounded-full"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Chapter Header -->
+    <section class="chapter-header pt-24 pb-16 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="text-center">
+                <div class="text-sm text-white/80 mb-4">Chapter 4 • Model Evaluation</div>
+                <h1 class="text-4xl md:text-6xl font-bold text-white mb-6">
+                    Model Comparison
+                </h1>
+                <p class="text-xl text-white/90 max-w-4xl mx-auto">
+                    and Evaluation Metric Selection: A comprehensive framework for robust assessment
+                </p>
+                <div class="mt-8">
+                    <div class="math-expression bg-white/10 text-white border-white/20 inline-block">
+                        MSE = \(\frac{1}{N}\sum(y_i - \hat{y}_i)^2\)
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Content -->
+    <main class="py-16">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+            
+            <!-- Introduction -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">The Critical Role of Evaluation</h2>
+                <p class="text-lg text-gray-700 mb-6">
+                    Comparing the performance of different shrinkage models requires a robust and comprehensive evaluation framework. 
+                    The choice of evaluation metric is critical, as different metrics emphasize different aspects of predictive accuracy 
+                    and can lead to different conclusions about which model is "best."
+                </p>
+                
+                <div class="concept-highlight">
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3">Key Principle</h3>
+                    <p class="text-gray-700">
+                        No single metric tells the complete story. Using multiple metrics provides a more holistic view of a model's 
+                        strengths and weaknesses, enabling more informed decisions during the model selection process.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Core Metrics -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Core Evaluation Metrics</h2>
+                
+                <div class="metric-comparison">
+                    <div class="metric-card mse">
+                        <div class="text-2xl font-bold text-red-600 mb-2">MSE</div>
+                        <div class="text-sm text-gray-600 mb-3">Mean Squared Error</div>
+                        <div class="math-expression text-sm">
+                            \(\frac{1}{N}\sum(y_i - \hat{y}_i)^2\)
+                        </div>
+                        <p class="text-xs text-gray-700">
+                            Emphasizes large errors; sensitive to outliers
+                        </p>
+                    </div>
+                    
+                    <div class="metric-card rmse">
+                        <div class="text-2xl font-bold text-orange-600 mb-2">RMSE</div>
+                        <div class="text-sm text-gray-600 mb-3">Root Mean Squared Error</div>
+                        <div class="math-expression text-sm">
+                            \(\sqrt{MSE}\)
+                        </div>
+                        <p class="text-xs text-gray-700">
+                            In original units; more interpretable than MSE
+                        </p>
+                    </div>
+                    
+                    <div class="metric-card mae">
+                        <div class="text-2xl font-bold text-yellow-600 mb-2">MAE</div>
+                        <div class="text-sm text-gray-600 mb-3">Mean Absolute Error</div>
+                        <div class="math-expression text-sm">
+                            \(\frac{1}{N}\sum|\hat{y}_i - y_i|\)
+                        </div>
+                        <p class="text-xs text-gray-700">
+                            Robust to outliers; linear penalty
+                        </p>
+                    </div>
+                    
+                    <div class="metric-card r2">
+                        <div class="text-2xl font-bold text-green-600 mb-2">R²</div>
+                        <div class="text-sm text-gray-600 mb-3">R-squared</div>
+                        <div class="math-expression text-sm">
+                            \(1 - \frac{RSS}{TSS}\)
+                        </div>
+                        <p class="text-xs text-gray-700">
+                            Proportion of variance explained; scale-free
+                        </p>
+                    </div>
+                    
+                    <div class="metric-card mape">
+                        <div class="text-2xl font-bold text-blue-600 mb-2">MAPE</div>
+                        <div class="text-sm text-gray-600 mb-3">Mean Absolute Percentage Error</div>
+                        <div class="math-expression text-sm">
+                            \(\frac{100\%}{N}\sum|\frac{y_i - \hat{y}_i}{y_i}|\)
+                        </div>
+                        <p class="text-xs text-gray-700">
+                            Percentage scale; undefined for zero values
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Interactive Metrics Demo -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Interactive Metrics Explorer</h2>
+                
+                <div class="interactive-demo">
+                    <h3 class="text-xl font-semibold mb-4">Compare Metric Behavior</h3>
+                    <p class="text-gray-600 mb-6">
+                        Adjust the prediction errors below to see how different metrics respond to various error patterns.
+                    </p>
+                    
+                    <div class="grid md:grid-cols-2 gap-8 mb-6">
+                        <div>
+                            <h4 class="font-semibold mb-3">Error Pattern Controls</h4>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Outlier Magnitude</label>
+                                    <input type="range" id="outlier-slider" min="0" max="10" value="2" step="0.5"
+                                           class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                                        <span>0</span>
+                                        <span id="outlier-value">2.0</span>
+                                        <span>10</span>
+                                    </div>
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Number of Predictions</label>
+                                    <input type="range" id="n-slider" min="10" max="100" value="50"
+                                           class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                                        <span>10</span>
+                                        <span id="n-value">50</span>
+                                        <span>100</span>
+                                    </div>
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Error Distribution</label>
+                                    <select id="distribution-select" class="w-full p-2 border border-gray-300 rounded-lg">
+                                        <option value="normal">Normal</option>
+                                        <option value="skewed">Skewed</option>
+                                        <option value="outliers">With Outliers</option>
+                                        <option value="uniform">Uniform</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <h4 class="font-semibold mb-3">Calculated Metrics</h4>
+                            <div class="space-y-3">
+                                <div class="flex justify-between items-center p-3 bg-red-50 rounded-lg">
+                                    <span class="text-sm font-medium text-red-900">MSE:</span>
+                                    <span id="mse-result" class="font-mono text-red-600">-</span>
+                                </div>
+                                
+                                <div class="flex justify-between items-center p-3 bg-orange-50 rounded-lg">
+                                    <span class="text-sm font-medium text-orange-900">RMSE:</span>
+                                    <span id="rmse-result" class="font-mono text-orange-600">-</span>
+                                </div>
+                                
+                                <div class="flex justify-between items-center p-3 bg-yellow-50 rounded-lg">
+                                    <span class="text-sm font-medium text-yellow-900">MAE:</span>
+                                    <span id="mae-result" class="font-mono text-yellow-600">-</span>
+                                </div>
+                                
+                                <div class="flex justify-between items-center p-3 bg-green-50 rounded-lg">
+                                    <span class="text-sm font-medium text-green-900">R²:</span>
+                                    <span id="r2-result" class="font-mono text-green-600">-</span>
+                                </div>
+                                
+                                <div class="flex justify-between items-center p-3 bg-blue-50 rounded-lg">
+                                    <span class="text-sm font-medium text-blue-900">MAPE:</span>
+                                    <span id="mape-result" class="font-mono text-blue-600">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="metrics-comparison-plot" style="height: 300px;"></div>
+                </div>
+            </section>
+
+            <!-- Detailed Metric Analysis -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Understanding Each Metric</h2>
+                
+                <div class="space-y-8">
+                    <div class="formula-derivation">
+                        <h3 class="text-2xl font-semibold text-gray-900 mb-4">Mean Squared Error (MSE)</h3>
+                        <div class="math-expression text-center text-lg mb-4">
+                            MSE = \(\frac{1}{N}\sum_{i=1}^N (y_i - \hat{y}_i)^2\)
+                        </div>
+                        <p class="text-gray-700 mb-4">
+                            MSE is calculated as the average of the squared differences between predicted and actual values. 
+                            Its penalty on large errors makes it sensitive to outliers.
+                        </p>
+                        <div class="grid md:grid-cols-2 gap-6">
+                            <div class="bg-green-50 p-4 rounded-lg">
+                                <h4 class="font-semibold text-green-900 mb-2">Advantages</h4>
+                                <ul class="text-green-800 text-sm space-y-1">
+                                    <li>• Differentiable (useful for optimization)</li>
+                                    <li>• Emphasizes large errors</li>
+                                    <li>• Widely used and understood</li>
+                                    <li>• Good for normally distributed errors</li>
+                                </ul>
+                            </div>
+                            <div class="bg-red-50 p-4 rounded-lg">
+                                <h4 class="font-semibold text-red-900 mb-2">Disadvantages</h4>
+                                <ul class="text-red-800 text-sm space-y-1">
+                                    <li>• Highly sensitive to outliers</li>
+                                    <li>• Squared units (hard to interpret)</li>
+                                    <li>• May not reflect practical importance</li>
+                                    <li>• Assumes symmetric cost function</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="formula-derivation">
+                        <h3 class="text-2xl font-semibold text-gray-900 mb-4">Root Mean Squared Error (RMSE)</h3>
+                        <div class="math-expression text-center text-lg mb-4">
+                            RMSE = \(\sqrt{\frac{1}{N}\sum_{i=1}^N (y_i - \hat{y}_i)^2}\)
+                        </div>
+                        <p class="text-gray-700 mb-4">
+                            RMSE is simply the square root of MSE, which brings the units back to the scale of the target variable, 
+                            making it more interpretable than MSE.
+                        </p>
+                        <div class="bg-blue-50 p-4 rounded-lg">
+                            <h4 class="font-semibold text-blue-900 mb-2">Key Insight</h4>
+                            <p class="text-blue-800 text-sm">
+                                RMSE provides a balance between the sensitivity of MSE to large errors and the interpretability 
+                                of having units that match the original scale of the data.
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <div class="formula-derivation">
+                        <h3 class="text-2xl font-semibold text-gray-900 mb-4">Mean Absolute Error (MAE)</h3>
+                        <div class="math-expression text-center text-lg mb-4">
+                            MAE = \(\frac{1}{N}\sum_{i=1}^N |\hat{y}_i - y_i|\)
+                        </div>
+                        <p class="text-gray-700 mb-4">
+                            MAE measures the average absolute error and is more robust to outliers than MSE. It provides a linear 
+                            penalty for errors rather than a quadratic penalty.
+                        </p>
+                        <div class="grid md:grid-cols-2 gap-6">
+                            <div class="bg-green-50 p-4 rounded-lg">
+                                <h4 class="font-semibold text-green-900 mb-2">Robustness</h4>
+                                <p class="text-green-800 text-sm">
+                                    MAE is less sensitive to outliers because it doesn't square the errors. A single large error 
+                                    won't dominate the metric as it would with MSE.
+                                </p>
+                            </div>
+                            <div class="bg-amber-50 p-4 rounded-lg">
+                                <h4 class="font-semibold text-amber-900 mb-2">Optimization Challenge</h4>
+                                <p class="text-amber-800 text-sm">
+                                    MAE is not differentiable at zero, which can make optimization more challenging. However, 
+                                    it's more robust to outliers in the training process.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Cross-Validation -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Cross-Validation Strategies</h2>
+                
+                <p class="text-gray-700 mb-6">
+                    Cross-validation is the standard approach for model comparison and hyperparameter tuning in shrinkage methods. 
+                    It provides unbiased estimates of model performance and helps prevent overfitting.
+                </p>
+                
+                <div class="grid md:grid-cols-3 gap-6 mb-8">
+                    <div class="bg-blue-50 p-6 rounded-lg border border-blue-200 text-center">
+                        <div class="text-3xl font-bold text-blue-600 mb-2">K-Fold</div>
+                        <p class="text-blue-800 text-sm mb-3">Standard approach</p>
+                        <p class="text-xs text-blue-600">Data split into K folds, each used as validation set once</p>
+                    </div>
+                    
+                    <div class="bg-green-50 p-6 rounded-lg border border-green-200 text-center">
+                        <div class="text-3xl font-bold text-green-600 mb-2">LOOCV</div>
+                        <p class="text-green-800 text-sm mb-3">Leave-One-Out</p>
+                        <p class="text-xs text-green-600">Each observation serves as validation set once</p>
+                    </div>
+                    
+                    <div class="bg-purple-50 p-6 rounded-lg border border-purple-200 text-center">
+                        <div class="text-3xl font-bold text-purple-600 mb-2">Time Series</div>
+                        <p class="text-purple-800 text-sm mb-3">Specialized CV</p>
+                        <p class="text-xs text-purple-600">Respects temporal ordering of data</p>
+                    </div>
+                </div>
+                
+                <div class="interactive-demo">
+                    <h3 class="text-xl font-semibold mb-4">Cross-Validation Process</h3>
+                    <div id="cv-visualization" style="height: 300px;"></div>
+                </div>
+            </section>
+
+            <!-- Information Criteria -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Information Criteria</h2>
+                
+                <p class="text-gray-700 mb-6">
+                    Beyond basic error metrics, information criteria like AIC and BIC offer another avenue for model comparison. 
+                    These criteria balance goodness of fit with model complexity by adding a penalty term for the number of parameters.
+                </p>
+                
+                <div class="grid md:grid-cols-2 gap-8 mb-6">
+                    <div class="bg-blue-50 p-6 rounded-lg border border-blue-200">
+                        <h3 class="text-xl font-semibold text-blue-900 mb-4">Akaike Information Criterion (AIC)</h3>
+                        <div class="math-expression text-sm mb-4">
+                            AIC = \(2k - 2\ln(L)\)
+                        </div>
+                        <ul class="text-blue-800 text-sm space-y-2">
+                            <li>• k = number of parameters</li>
+                            <li>• L = maximum likelihood</li>
+                            <li>• Favors predictive accuracy</li>
+                            <li>• Less conservative than BIC</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="bg-green-50 p-6 rounded-lg border border-green-200">
+                        <h3 class="text-xl font-semibold text-green-900 mb-4">Bayesian Information Criterion (BIC)</h3>
+                        <div class="math-expression text-sm mb-4">
+                            BIC = \(k\ln(n) - 2\ln(L)\)
+                        </div>
+                        <ul class="text-green-800 text-sm space-y-2">
+                            <li>• k = number of parameters</li>
+                            <li>• n = sample size</li>
+                            <li>• Favors model parsimony</li>
+                            <li>• More conservative than AIC</li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="concept-highlight">
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3">Application to Shrinkage Methods</h3>
+                    <p class="text-gray-700">
+                        Information criteria are particularly useful for comparing non-nested models and can guide the selection 
+                        of the regularization parameter \(\lambda\). For shrinkage methods, the effective degrees of freedom 
+                        (which depends on \(\lambda\)) is used instead of the raw number of parameters.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Best Practices -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Best Practices for Model Evaluation</h2>
+                
+                <div class="space-y-6">
+                    <div class="border-l-4 border-blue-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Use Multiple Metrics</h3>
+                        <p class="text-gray-700">
+                            Evaluate models using a suite of metrics rather than relying on a single one. Each metric highlights 
+                            a different aspect of performance. For instance, a model might have a slightly lower RMSE but a much 
+                            higher MAE, suggesting it has fewer but larger outliers.
+                        </p>
+                    </div>
+                    
+                    <div class="border-l-4 border-green-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Separate Training and Testing</h3>
+                        <p class="text-gray-700">
+                            Always evaluate model performance on data not used for training. Use cross-validation or hold-out 
+                            test sets to get unbiased estimates of generalization performance. Never use test set performance 
+                            for model selection decisions.
+                        </p>
+                    </div>
+                    
+                    <div class="border-l-4 border-purple-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Consider the Business Context</h3>
+                        <p class="text-gray-700">
+                            Choose metrics that align with the practical implications of prediction errors. For financial applications, 
+                            the cost of over-prediction might differ from under-prediction. For medical applications, false negatives 
+                            might be much more costly than false positives.
+                        </p>
+                    </div>
+                    
+                    <div class="border-l-4 border-amber-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Account for Model Complexity</h3>
+                        <p class="text-gray-700">
+                            When comparing models of different complexity, use metrics that penalize complexity (AIC, BIC) or 
+                            ensure fair comparison through cross-validation. More complex models will almost always fit training 
+                            data better, but this doesn't mean they generalize better.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Summary and Next Steps -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Chapter Summary</h2>
+                
+                <div class="grid md:grid-cols-2 gap-8">
+                    <div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-4">Key Concepts</h3>
+                        <ul class="space-y-2 text-gray-700">
+                            <li>• Multiple metrics provide comprehensive assessment</li>
+                            <li>• MSE vs MAE trade-offs and interpretations</li>
+                            <li>• Cross-validation for unbiased evaluation</li>
+                            <li>• Information criteria for model comparison</li>
+                            <li>• Context-specific metric selection</li>
+                            <li>• Complexity-adjusted performance measures</li>
+                        </ul>
+                    </div>
+                    
+                    <div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-4">What's Next</h3>
+                        <p class="text-gray-700 mb-4">
+                            In the next chapter, we'll dive into practical implementation in R, covering the glmnet package, 
+                            data preparation, cross-validation, and real-world workflows with actual datasets.
+                        </p>
+                        <a href="chapter5.html" class="inline-flex items-center px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors">
+                            Continue to Chapter 5
+                            <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path>
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 text-white py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center">
+                <div class="flex items-center justify-center space-x-2 mb-4">
+                    <div class="w-8 h-8 bg-gradient-to-br from-purple-400 to-blue-400 rounded-lg flex items-center justify-center">
+                        <span class="text-white font-bold text-sm">SE</span>
+                    </div>
+                    <span class="text-xl font-semibold">Shrinkage Estimators</span>
+                </div>
+                <p class="text-gray-400 mb-4">Chapter 4: Model Comparison and Evaluation</p>
+                <p class="text-sm text-gray-500">© 2025 Educational Resource</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Initialize MathJax
+        window.MathJax = {
+            tex: {
+                inlineMath: [['\\(', '\\)']],
+                displayMath: [['\\[', '\\]']],
+                processEscapes: true,
+                processEnvironments: true
+            },
+            startup: {
+                ready: function() {
+                    MathJax.startup.defaultReady();
+                    setTimeout(() => {
+                        if (MathJax.typesetPromise) {
+                            MathJax.typesetPromise();
+                        }
+                    }, 100);
+                }
+            }
+        };
+
+        // Chapter 4 specific JavaScript
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeMetricsDemo();
+            initializeCVVisualization();
+            initializeScrollProgress();
+            initializeAnimations();
+        });
+
+        function initializeMetricsDemo() {
+            const outlierSlider = document.getElementById('outlier-slider');
+            const nSlider = document.getElementById('n-slider');
+            const distributionSelect = document.getElementById('distribution-select');
+            
+            const outlierValue = document.getElementById('outlier-value');
+            const nValue = document.getElementById('n-value');
+
+            function updateDemo() {
+                const outlierMagnitude = parseFloat(outlierSlider.value);
+                const n = parseInt(nSlider.value);
+                const distribution = distributionSelect.value;
+                
+                outlierValue.textContent = outlierMagnitude.toFixed(1);
+                nValue.textContent = n;
+                
+                // Generate error data based on parameters
+                const errors = generateErrorData(n, outlierMagnitude, distribution);
+                
+                // Calculate metrics
+                const metrics = calculateMetrics(errors);
+                
+                // Update display
+                document.getElementById('mse-result').textContent = metrics.mse.toFixed(4);
+                document.getElementById('rmse-result').textContent = metrics.rmse.toFixed(4);
+                document.getElementById('mae-result').textContent = metrics.mae.toFixed(4);
+                document.getElementById('r2-result').textContent = metrics.r2.toFixed(4);
+                document.getElementById('mape-result').textContent = metrics.mape.toFixed(2) + '%';
+                
+                // Update plot
+                updateMetricsPlot(errors);
+            }
+
+            function generateErrorData(n, outlierMagnitude, distribution) {
+                const errors = [];
+                
+                switch(distribution) {
+                    case 'normal':
+                        for (let i = 0; i < n; i++) {
+                            errors.push((Math.random() - 0.5) * 2); // Normal around 0
+                        }
+                        break;
+                    case 'skewed':
+                        for (let i = 0; i < n; i++) {
+                            errors.push(Math.pow(Math.random(), 2) * 4 - 1); // Skewed positive
+                        }
+                        break;
+                    case 'outliers':
+                        for (let i = 0; i < n; i++) {
+                            if (Math.random() < 0.1) { // 10% outliers
+                                errors.push((Math.random() - 0.5) * outlierMagnitude * 2);
+                            } else {
+                                errors.push((Math.random() - 0.5) * 2);
+                            }
+                        }
+                        break;
+                    case 'uniform':
+                        for (let i = 0; i < n; i++) {
+                            errors.push(Math.random() * 4 - 2); // Uniform between -2 and 2
+                        }
+                        break;
+                }
+                
+                return errors;
+            }
+
+            function calculateMetrics(errors) {
+                const n = errors.length;
+                const trueValues = errors.map(e => e + Math.random()); // Simulate true values
+                const predictions = errors.map(e => e + Math.random() * 0.5); // Simulate predictions
+                
+                // MSE
+                const mse = errors.reduce((sum, e) => sum + e * e, 0) / n;
+                
+                // RMSE
+                const rmse = Math.sqrt(mse);
+                
+                // MAE
+                const mae = errors.reduce((sum, e) => sum + Math.abs(e), 0) / n;
+                
+                // R² (simplified)
+                const meanTrue = trueValues.reduce((sum, y) => sum + y, 0) / n;
+                const ssRes = errors.reduce((sum, e) => sum + e * e, 0);
+                const ssTot = trueValues.reduce((sum, y) => sum + (y - meanTrue) ** 2, 0);
+                const r2 = 1 - (ssRes / ssTot);
+                
+                // MAPE
+                const mape = errors.reduce((sum, e, i) => {
+                    const y = trueValues[i];
+                    return sum + (Math.abs(e) / Math.abs(y)) * 100;
+                }, 0) / n;
+                
+                return { mse, rmse, mae, r2, mape };
+            }
+
+            function updateMetricsPlot(errors) {
+                const trace1 = {
+                    x: errors.map((_, i) => i),
+                    y: errors,
+                    mode: 'markers',
+                    type: 'scatter',
+                    name: 'Prediction Errors',
+                    marker: { color: '#3b82f6', size: 6 }
+                };
+
+                const layout = {
+                    title: 'Distribution of Prediction Errors',
+                    xaxis: { title: 'Prediction Index' },
+                    yaxis: { title: 'Error Value' },
+                    showlegend: false,
+                    margin: { t: 40, b: 60, l: 60, r: 40 }
+                };
+
+                Plotly.newPlot('metrics-comparison-plot', [trace1], layout, {responsive: true});
+            }
+
+            outlierSlider.addEventListener('input', updateDemo);
+            nSlider.addEventListener('input', updateDemo);
+            distributionSelect.addEventListener('change', updateDemo);
+            
+            updateDemo();
+        }
+
+        function initializeCVVisualization() {
+            // Create a simple cross-validation visualization
+            const k = 5;
+            const folds = [];
+            
+            for (let i = 0; i < k; i++) {
+                const fold = {
+                    x: Array.from({length: k}, (_, j) => j),
+                    y: Array.from({length: k}, (_, j) => j === i ? 1 : 0.3),
+                    type: 'bar',
+                    name: `Fold ${i + 1}`,
+                    marker: { color: j === i ? '#ef4444' : '#3b82f6' }
+                };
+                folds.push(fold);
+            }
+
+            const layout = {
+                title: 'K-Fold Cross-Validation Process (K=5)',
+                xaxis: { title: 'Data Fold' },
+                yaxis: { title: 'Usage', showticklabels: false },
+                barmode: 'group',
+                showlegend: false,
+                annotations: [
+                    { x: 0, y: 1.1, text: 'Validation', showarrow: false, font: { color: '#ef4444' } },
+                    { x: 1, y: 1.1, text: 'Training', showarrow: false, font: { color: '#3b82f6' } }
+                ],
+                margin: { t: 80, b: 60, l: 60, r: 40 }
+            };
+
+            Plotly.newPlot('cv-visualization', folds, layout, {responsive: true});
+        }
+
+        function initializeScrollProgress() {
+            const progressBar = document.getElementById('progressBar');
+            
+            window.addEventListener('scroll', function() {
+                const scrollTop = window.pageYOffset;
+                const docHeight = document.body.scrollHeight - window.innerHeight;
+                const scrollPercent = (scrollTop / docHeight) * 100;
+                
+                progressBar.style.width = scrollPercent + '%';
+            });
+        }
+
+        function initializeAnimations() {
+            // Animate content cards on scroll
+            const cards = document.querySelectorAll('.content-card');
+            
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach((entry, index) => {
+                    if (entry.isIntersecting) {
+                        anime({
+                            targets: entry.target,
+                            translateY: [30, 0],
+                            opacity: [0, 1],
+                            duration: 600,
+                            delay: index * 100,
+                            easing: 'easeOutQuart'
+                        });
+                    }
+                });
+            }, { threshold: 0.1 });
+
+            cards.forEach(card => observer.observe(card));
+        }
+    </script>
+</body>
+</html>

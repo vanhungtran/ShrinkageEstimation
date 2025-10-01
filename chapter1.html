@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 1: Foundations of Shrinkage - Shrinkage Estimators</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <!-- Core Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/3.0.3/plotly.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    
+    <style>
+        :root {
+            --primary-blue: #1e3a8a;
+            --secondary-gray: #6b7280;
+            --accent-copper: #b45309;
+            --bg-cream: #fefbf3;
+            --text-charcoal: #374151;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #fefbf3 0%, #f8fafc 100%);
+            line-height: 1.6;
+        }
+        
+        .chapter-header {
+            background: linear-gradient(135deg, var(--primary-blue) 0%, var(--secondary-gray) 100%);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .chapter-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/></pattern></defs><rect width="100" height="100" fill="url(%23grid)"/></svg>');
+            opacity: 0.3;
+        }
+        
+        .content-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(30, 58, 138, 0.1);
+            transition: all 0.3s ease;
+        }
+        
+        .content-card:hover {
+            border-color: var(--accent-copper);
+            box-shadow: 0 10px 30px rgba(30, 58, 138, 0.1);
+        }
+        
+        .math-expression {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-charcoal);
+            background: rgba(30, 58, 138, 0.05);
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            border: 1px solid rgba(30, 58, 138, 0.1);
+            display: block;
+            margin: 1rem 0;
+        }
+        
+        .concept-highlight {
+            background: linear-gradient(135deg, rgba(180, 83, 9, 0.1), rgba(30, 58, 138, 0.1));
+            border-left: 4px solid var(--accent-copper);
+            padding: 1rem;
+            margin: 1rem 0;
+            border-radius: 0 0.5rem 0.5rem 0;
+        }
+        
+        .interactive-demo {
+            background: rgba(255, 255, 255, 0.98);
+            border: 2px solid rgba(30, 58, 138, 0.2);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            margin: 2rem 0;
+        }
+        
+        .nav-back {
+            position: fixed;
+            top: 50%;
+            left: 2rem;
+            transform: translateY(-50%);
+            z-index: 40;
+            background: white;
+            border-radius: 50%;
+            width: 3rem;
+            height: 3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+        
+        .nav-back:hover {
+            transform: translateY(-50%) scale(1.1);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+        }
+        
+        .progress-indicator {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary-blue), var(--accent-copper));
+            z-index: 50;
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <!-- Progress Indicator -->
+    <div class="progress-indicator" id="progressBar"></div>
+    
+    <!-- Navigation -->
+    <nav class="fixed top-0 left-0 right-0 z-40 bg-white/90 backdrop-blur-md border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-4">
+                    <a href="index.html" class="flex items-center space-x-2 text-gray-700 hover:text-gray-900">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                        </svg>
+                        <span>Back to Home</span>
+                    </a>
+                </div>
+                <div class="hidden md:flex items-center space-x-6">
+                    <span class="text-sm text-gray-500">Chapter 1 of 6</span>
+                    <div class="w-32 h-2 bg-gray-200 rounded-full">
+                        <div class="w-1/6 h-2 bg-blue-600 rounded-full"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Chapter Header -->
+    <section class="chapter-header pt-24 pb-16 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="text-center">
+                <div class="text-sm text-white/80 mb-4">Chapter 1 • Foundations</div>
+                <h1 class="text-4xl md:text-6xl font-bold text-white mb-6">
+                    Foundations of Shrinkage
+                </h1>
+                <p class="text-xl text-white/90 max-w-4xl mx-auto">
+                    From James-Stein to Ridge Regression: Understanding the paradigm shift in statistical estimation
+                </p>
+                <div class="mt-8">
+                    <div class="math-expression bg-white/10 text-white border-white/20 inline-block">
+                        \(\hat{\theta}_{JS} = \left(1 - \frac{p-2}{|y|^2}\right)y\)
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Content -->
+    <main class="py-16">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+            
+            <!-- Introduction -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">The James-Stein Revolution</h2>
+                <p class="text-lg text-gray-700 mb-6">
+                    The concept of shrinkage in statistical estimation represents a fundamental paradigm shift from classical methods, 
+                    challenging the long-held belief that the best estimate for a parameter is often the most extreme value observed in the data.
+                </p>
+                
+                <div class="concept-highlight">
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3">Stein's Paradox</h3>
+                    <p class="text-gray-700">
+                        When estimating three or more parameters simultaneously, it is possible to construct an estimator that has 
+                        a lower total mean squared error (MSE) than the traditional maximum likelihood or least squares estimator.
+                    </p>
+                </div>
+                
+                <p class="text-gray-700 mb-6">
+                    This counterintuitive principle finds its formal mathematical expression in the James-Stein estimator, which 
+                    demonstrated in 1961 that by "shrinking" individual estimates toward a common central point, one can achieve 
+                    better overall prediction accuracy.
+                </p>
+            </section>
+
+            <!-- Mathematical Formulation -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Mathematical Foundation</h2>
+                
+                <p class="text-gray-700 mb-4">
+                    The James-Stein estimator is defined as:
+                </p>
+                
+                <div class="math-expression text-center text-xl">
+                    \(\hat{\theta}_{JS} = \left(1 - \frac{p-2}{|y|^2}\right)y\)
+                </div>
+                
+                <p class="text-gray-700 mb-4">
+                    where \(p\) is the number of parameters being estimated and must be at least three for the dominance to hold. 
+                    The estimator shrinks toward the origin, with the shrinkage factor depending on the data itself.
+                </p>
+                
+                <div class="bg-blue-50 border-l-4 border-blue-400 p-4 mb-6">
+                    <h4 class="font-semibold text-blue-900 mb-2">Key Insight</h4>
+                    <p class="text-blue-800">
+                        The James-Stein theorem guarantees that the expected composite MSE will be less than the variance of the noise, 
+                        a property that no other single estimator can universally guarantee.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Interactive Demo -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Interactive James-Stein Demo</h2>
+                
+                <div class="interactive-demo">
+                    <h3 class="text-xl font-semibold mb-4">Explore the Shrinkage Effect</h3>
+                    <p class="text-gray-600 mb-6">
+                        Adjust the parameters below to see how the James-Stein estimator performs compared to the standard estimator.
+                    </p>
+                    
+                    <div class="grid md:grid-cols-2 gap-8">
+                        <div>
+                            <h4 class="font-semibold mb-3">Parameters</h4>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Number of Parameters (p)</label>
+                                    <input type="range" id="js-p" min="3" max="20" value="5" 
+                                           class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                                        <span>3</span>
+                                        <span id="js-p-value">5</span>
+                                        <span>20</span>
+                                    </div>
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">True Mean</label>
+                                    <input type="range" id="js-mean" min="-5" max="5" value="0" step="0.1"
+                                           class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                                        <span>-5</span>
+                                        <span id="js-mean-value">0</span>
+                                        <span>5</span>
+                                    </div>
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Noise Level (σ)</label>
+                                    <input type="range" id="js-sigma" min="0.1" max="3" value="1" step="0.1"
+                                           class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                                        <span>0.1</span>
+                                        <span id="js-sigma-value">1</span>
+                                        <span>3</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <h4 class="font-semibold mb-3">Results</h4>
+                            <div class="space-y-4">
+                                <div class="bg-gray-50 p-4 rounded-lg">
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-sm text-gray-600">Standard MSE:</span>
+                                        <span id="standard-mse" class="font-mono text-lg text-red-600">-</span>
+                                    </div>
+                                </div>
+                                
+                                <div class="bg-gray-50 p-4 rounded-lg">
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-sm text-gray-600">James-Stein MSE:</span>
+                                        <span id="js-mse" class="font-mono text-lg text-green-600">-</span>
+                                    </div>
+                                </div>
+                                
+                                <div class="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-sm font-medium text-blue-900">Improvement:</span>
+                                        <span id="improvement" class="font-mono text-lg text-blue-600">-</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-6">
+                        <div id="js-demo-plot" style="height: 300px;"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Baseball Example -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">The Baseball Example</h2>
+                
+                <p class="text-gray-700 mb-6">
+                    In a classic application, the James-Stein estimator was applied to baseball batting averages. This shrinkage 
+                    reduced the total predictive squared error by approximately 50% compared to the standard maximum likelihood estimate.
+                </p>
+                
+                <div class="grid md:grid-cols-2 gap-8 mb-6">
+                    <div class="bg-red-50 p-6 rounded-lg border border-red-200">
+                        <h4 class="font-semibold text-red-900 mb-3">Traditional Approach</h4>
+                        <ul class="space-y-2 text-red-800">
+                            <li>• Use individual batting averages</li>
+                            <li>• High variance for small samples</li>
+                            <li>• Overestimates true ability</li>
+                            <li>• Poor predictive performance</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="bg-green-50 p-6 rounded-lg border border-green-200">
+                        <h4 class="font-semibold text-green-900 mb-3">James-Stein Approach</h4>
+                        <ul class="space-y-2 text-green-800">
+                            <li>• Shrink toward grand mean</li>
+                            <li>• Reduces estimation variance</li>
+                            <li>• Better bias-variance tradeoff</li>
+                            <li>• 50% error reduction</li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="concept-highlight">
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3">Important Trade-off</h3>
+                    <p class="text-gray-700">
+                        While the James-Stein estimator provides global improvement, it can perform worse for some individual parameters, 
+                        particularly those with true values far from the shrinkage target. This is the fundamental bias-variance tradeoff 
+                        that makes shrinkage methods so powerful.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Ridge Regression Development -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">From Theory to Practice: Ridge Regression</h2>
+                
+                <p class="text-gray-700 mb-6">
+                    While the James-Stein estimator laid the theoretical groundwork, its direct application was limited to specific 
+                    normal means models. The development of ridge regression by Arthur E. Hoerl and Robert W. Kennard in 1970 
+                    provided a practical and computationally feasible method for applying the principle of shrinkage to linear regression.
+                </p>
+                
+                <div class="math-expression text-center text-xl mb-6">
+                    \(\hat{\beta}_{ridge} = (X'X + \lambda I_p)^{-1} X'Y\)
+                </div>
+                
+                <p class="text-gray-700 mb-6">
+                    The ridge estimator introduces a penalty term to the standard OLS loss function, where \(\lambda\) is a 
+                    non-negative tuning parameter that controls the amount of shrinkage.
+                </p>
+                
+                <div class="grid md:grid-cols-3 gap-6 mb-6">
+                    <div class="text-center p-4 bg-blue-50 rounded-lg">
+                        <div class="text-2xl font-bold text-blue-600 mb-2">\(\lambda = 0\)</div>
+                        <p class="text-sm text-blue-800">Equivalent to OLS estimator</p>
+                    </div>
+                    <div class="text-center p-4 bg-amber-50 rounded-lg">
+                        <div class="text-2xl font-bold text-amber-600 mb-2">\(\lambda > 0\)</div>
+                        <p class="text-sm text-amber-800">Coefficients shrunk toward zero</p>
+                    </div>
+                    <div class="text-center p-4 bg-red-50 rounded-lg">
+                        <div class="text-2xl font-bold text-red-600 mb-2">\(\lambda \to \infty\)</div>
+                        <p class="text-sm text-red-800">All coefficients approach zero</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Key Challenges -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Why Shrinkage Matters</h2>
+                
+                <div class="space-y-8">
+                    <div class="border-l-4 border-red-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Multicollinearity</h3>
+                        <p class="text-gray-700 mb-3">
+                            When predictor variables are highly correlated, OLS coefficient estimates become unstable and unreliable. 
+                            Multicollinearity inflates the variance of estimates, making them sensitive to small changes in the data.
+                        </p>
+                        <div class="bg-red-50 p-4 rounded-lg">
+                            <p class="text-red-800 text-sm">
+                                <strong>Impact:</strong> High variance, unstable predictions, difficult interpretation
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <div class="border-l-4 border-orange-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Overfitting</h3>
+                        <p class="text-gray-700 mb-3">
+                            In high-dimensional settings where the number of predictors exceeds the number of observations, 
+                            OLS tends to fit the noise in the training data, resulting in poor generalization to new data.
+                        </p>
+                        <div class="bg-orange-50 p-4 rounded-lg">
+                            <p class="text-orange-800 text-sm">
+                                <strong>Symptoms:</strong> Low training error, high test error, poor predictive performance
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <div class="border-l-4 border-green-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">The Shrinkage Solution</h3>
+                        <p class="text-gray-700 mb-3">
+                            By introducing bias through shrinkage, we can dramatically reduce variance, leading to better 
+                            overall predictive performance. The key is finding the sweet spot where the reduction in variance 
+                            outweighs the introduction of bias.
+                        </p>
+                        <div class="bg-green-50 p-4 rounded-lg">
+                            <p class="text-green-800 text-sm">
+                                <strong>Guarantee:</strong> There always exists a value of \(\lambda\) for which ridge MSE is less than OLS MSE
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Summary and Next Steps -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Chapter Summary</h2>
+                
+                <div class="grid md:grid-cols-2 gap-8">
+                    <div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-4">Key Concepts</h3>
+                        <ul class="space-y-2 text-gray-700">
+                            <li>• Stein's paradox and simultaneous estimation</li>
+                            <li>• James-Stein estimator and shrinkage</li>
+                            <li>• Bias-variance tradeoff</li>
+                            <li>• Ridge regression formulation</li>
+                            <li>• Multicollinearity and overfitting challenges</li>
+                        </ul>
+                    </div>
+                    
+                    <div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-4">What's Next</h3>
+                        <p class="text-gray-700 mb-4">
+                            In the next chapter, we'll explore LASSO and Elastic Net, which extend these concepts to 
+                            perform both shrinkage and automatic variable selection.
+                        </p>
+                        <a href="chapter2.html" class="inline-flex items-center px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                            Continue to Chapter 2
+                            <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path>
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 text-white py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center">
+                <div class="flex items-center justify-center space-x-2 mb-4">
+                    <div class="w-8 h-8 bg-gradient-to-br from-blue-400 to-amber-400 rounded-lg flex items-center justify-center">
+                        <span class="text-white font-bold text-sm">SE</span>
+                    </div>
+                    <span class="text-xl font-semibold">Shrinkage Estimators</span>
+                </div>
+                <p class="text-gray-400 mb-4">Chapter 1: Foundations of Shrinkage</p>
+                <p class="text-sm text-gray-500">© 2025 Educational Resource</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Initialize MathJax
+        window.MathJax = {
+            tex: {
+                inlineMath: [['\\(', '\\)']],
+                displayMath: [['\\[', '\\]']],
+                processEscapes: true,
+                processEnvironments: true
+            },
+            startup: {
+                ready: function() {
+                    MathJax.startup.defaultReady();
+                    setTimeout(() => {
+                        if (MathJax.typesetPromise) {
+                            MathJax.typesetPromise();
+                        }
+                    }, 100);
+                }
+            }
+        };
+
+        // Chapter 1 specific JavaScript
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeChapter1Demo();
+            initializeScrollProgress();
+            initializeAnimations();
+        });
+
+        function initializeChapter1Demo() {
+            const pSlider = document.getElementById('js-p');
+            const meanSlider = document.getElementById('js-mean');
+            const sigmaSlider = document.getElementById('js-sigma');
+            
+            const pValue = document.getElementById('js-p-value');
+            const meanValue = document.getElementById('js-mean-value');
+            const sigmaValue = document.getElementById('js-sigma-value');
+            
+            const standardMSE = document.getElementById('standard-mse');
+            const jsMSE = document.getElementById('js-mse');
+            const improvement = document.getElementById('improvement');
+
+            function updateDemo() {
+                const p = parseInt(pSlider.value);
+                const mean = parseFloat(meanSlider.value);
+                const sigma = parseFloat(sigmaSlider.value);
+                
+                pValue.textContent = p;
+                meanValue.textContent = mean.toFixed(1);
+                sigmaValue.textContent = sigma.toFixed(1);
+                
+                // Simulate MSE calculations
+                const standardMSEValue = sigma * sigma * p;
+                const jsMSEValue = standardMSEValue * (1 - (p - 2) / (p + 4)); // Simplified approximation
+                const improvementValue = ((standardMSEValue - jsMSEValue) / standardMSEValue) * 100;
+                
+                standardMSE.textContent = standardMSEValue.toFixed(2);
+                jsMSE.textContent = jsMSEValue.toFixed(2);
+                improvement.textContent = improvementValue.toFixed(1) + '%';
+                
+                // Update plot
+                updateDemoPlot(p, mean, sigma, standardMSEValue, jsMSEValue);
+            }
+
+            function updateDemoPlot(p, mean, sigma, standardMSE, jsMSE) {
+                const trace1 = {
+                    x: ['Standard Estimator', 'James-Stein Estimator'],
+                    y: [standardMSE, jsMSE],
+                    type: 'bar',
+                    marker: {
+                        color: ['#ef4444', '#10b981']
+                    },
+                    text: [standardMSE.toFixed(2), jsMSE.toFixed(2)],
+                    textposition: 'auto'
+                };
+
+                const layout = {
+                    title: 'Mean Squared Error Comparison',
+                    yaxis: { title: 'MSE' },
+                    showlegend: false,
+                    margin: { t: 40, b: 40, l: 60, r: 40 }
+                };
+
+                Plotly.newPlot('js-demo-plot', [trace1], layout, {responsive: true});
+            }
+
+            pSlider.addEventListener('input', updateDemo);
+            meanSlider.addEventListener('input', updateDemo);
+            sigmaSlider.addEventListener('input', updateDemo);
+            
+            updateDemo();
+        }
+
+        function initializeScrollProgress() {
+            const progressBar = document.getElementById('progressBar');
+            
+            window.addEventListener('scroll', function() {
+                const scrollTop = window.pageYOffset;
+                const docHeight = document.body.scrollHeight - window.innerHeight;
+                const scrollPercent = (scrollTop / docHeight) * 100;
+                
+                progressBar.style.width = scrollPercent + '%';
+            });
+        }
+
+        function initializeAnimations() {
+            // Animate content cards on scroll
+            const cards = document.querySelectorAll('.content-card');
+            
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach((entry, index) => {
+                    if (entry.isIntersecting) {
+                        anime({
+                            targets: entry.target,
+                            translateY: [30, 0],
+                            opacity: [0, 1],
+                            duration: 600,
+                            delay: index * 100,
+                            easing: 'easeOutQuart'
+                        });
+                    }
+                });
+            }, { threshold: 0.1 });
+
+            cards.forEach(card => observer.observe(card));
+        }
+    </script>
+</body>
+</html>

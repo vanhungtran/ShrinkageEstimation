@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 3: Comparative Performance Analysis - Shrinkage Estimators</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <!-- Core Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/3.0.3/plotly.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    
+    <style>
+        :root {
+            --primary-blue: #1e3a8a;
+            --secondary-gray: #6b7280;
+            --accent-copper: #b45309;
+            --bg-cream: #fefbf3;
+            --text-charcoal: #374151;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #fefbf3 0%, #f8fafc 100%);
+            line-height: 1.6;
+        }
+        
+        .chapter-header {
+            background: linear-gradient(135deg, #10b981 0%, var(--primary-blue) 100%);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .chapter-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/></pattern></defs><rect width="100" height="100" fill="url(%23grid)"/></svg>');
+            opacity: 0.3;
+        }
+        
+        .content-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(30, 58, 138, 0.1);
+            transition: all 0.3s ease;
+        }
+        
+        .content-card:hover {
+            border-color: var(--accent-copper);
+            box-shadow: 0 10px 30px rgba(30, 58, 138, 0.1);
+        }
+        
+        .math-expression {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-charcoal);
+            background: rgba(30, 58, 138, 0.05);
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            border: 1px solid rgba(30, 58, 138, 0.1);
+            display: block;
+            margin: 1rem 0;
+        }
+        
+        .concept-highlight {
+            background: linear-gradient(135deg, rgba(180, 83, 9, 0.1), rgba(30, 58, 138, 0.1));
+            border-left: 4px solid var(--accent-copper);
+            padding: 1rem;
+            margin: 1rem 0;
+            border-radius: 0 0.5rem 0.5rem 0;
+        }
+        
+        .performance-table {
+            background: white;
+            border-radius: 0.75rem;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        }
+        
+        .performance-table th {
+            background: linear-gradient(135deg, var(--primary-blue), var(--secondary-gray));
+            color: white;
+            padding: 1rem;
+            font-weight: 600;
+        }
+        
+        .performance-table td {
+            padding: 1rem;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        
+        .performance-table tr:hover {
+            background: rgba(30, 58, 138, 0.05);
+        }
+        
+        .metric-card {
+            background: white;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            border: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .metric-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        
+        .metric-card.ridge { border-color: #3b82f6; }
+        .metric-card.lasso { border-color: #f59e0b; }
+        .metric-card.elastic { border-color: #10b981; }
+        .metric-card.james-stein { border-color: #8b5cf6; }
+        
+        .progress-indicator {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #10b981, var(--primary-blue));
+            z-index: 50;
+            transition: width 0.3s ease;
+        }
+        
+        .case-study {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(30, 58, 138, 0.1));
+            border-radius: 1rem;
+            padding: 2rem;
+            margin: 2rem 0;
+        }
+    </style>
+</head>
+<body>
+    <!-- Progress Indicator -->
+    <div class="progress-indicator" id="progressBar"></div>
+    
+    <!-- Navigation -->
+    <nav class="fixed top-0 left-0 right-0 z-40 bg-white/90 backdrop-blur-md border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-4">
+                    <a href="index.html" class="flex items-center space-x-2 text-gray-700 hover:text-gray-900">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                        </svg>
+                        <span>Back to Home</span>
+                    </a>
+                </div>
+                <div class="hidden md:flex items-center space-x-6">
+                    <span class="text-sm text-gray-500">Chapter 3 of 6</span>
+                    <div class="w-32 h-2 bg-gray-200 rounded-full">
+                        <div class="w-3/6 h-2 bg-green-600 rounded-full"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Chapter Header -->
+    <section class="chapter-header pt-24 pb-16 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="text-center">
+                <div class="text-sm text-white/80 mb-4">Chapter 3 • Performance Analysis</div>
+                <h1 class="text-4xl md:text-6xl font-bold text-white mb-6">
+                    Comparative Performance
+                </h1>
+                <p class="text-xl text-white/90 max-w-4xl mx-auto">
+                    Across Diverse Applications: Simulation studies and real-world case studies
+                </p>
+                <div class="mt-8">
+                    <div class="math-expression bg-white/10 text-white border-white/20 inline-block">
+                        Test MSE: Ridge 1.07 vs OLS 71.36
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Content -->
+    <main class="py-16">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+            
+            <!-- Introduction -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">The Choice is Not Universal</h2>
+                <p class="text-lg text-gray-700 mb-6">
+                    The choice between shrinkage methods is not universal but depends heavily on the characteristics of the data 
+                    and the specific modeling goals. Extensive simulation studies and real-world applications provide valuable insights 
+                    into the comparative performance of ridge, LASSO, and Elastic Net.
+                </p>
+                
+                <div class="concept-highlight">
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3">Key Insight</h3>
+                    <p class="text-gray-700">
+                        No single method dominates in all scenarios. The optimal choice depends on data characteristics such as 
+                        sparsity, correlation structure, and the signal-to-noise ratio.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Dense vs Sparse Models -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Dense vs Sparse Model Performance</h2>
+                
+                <div class="grid md:grid-cols-2 gap-8 mb-8">
+                    <div class="bg-blue-50 p-6 rounded-lg border border-blue-200">
+                        <h3 class="text-xl font-semibold text-blue-900 mb-4">Dense Models</h3>
+                        <p class="text-blue-800 mb-4">
+                            When many predictors have non-zero but small effects, and multicollinearity is present, 
+                            ridge regression has been shown to outperform both OLS and LASSO.
+                        </p>
+                        <div class="bg-white p-4 rounded-lg">
+                            <h4 class="font-semibold text-blue-900 mb-2">Example Results</h4>
+                            <p class="text-sm text-blue-800">
+                                Simulation with 100 predictors and 250 observations under high correlation (ρ=0.9):
+                            </p>
+                            <div class="mt-2 space-y-1 text-sm">
+                                <div class="flex justify-between">
+                                    <span>Ridge MSE:</span>
+                                    <span class="font-mono text-green-600">1.07</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span>LASSO MSE:</span>
+                                    <span class="font-mono text-amber-600">1.29</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span>OLS MSE:</span>
+                                    <span class="font-mono text-red-600">71.36</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-green-50 p-6 rounded-lg border border-green-200">
+                        <h3 class="text-xl font-semibold text-green-900 mb-4">Sparse Models</h3>
+                        <p class="text-green-800 mb-4">
+                            In sparse models where only a few predictors are truly influential, LASSO and adaptive LASSO excel 
+                            due to their ability to perform variable selection, achieving lower test MSE by excluding irrelevant features.
+                        </p>
+                        <div class="bg-white p-4 rounded-lg">
+                            <h4 class="font-semibold text-green-900 mb-2">Key Advantage</h4>
+                            <p class="text-sm text-green-800">
+                                Automatic feature selection eliminates noise from irrelevant predictors, leading to better 
+                                predictive performance and improved model interpretability.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="interactive-demo">
+                    <h3 class="text-xl font-semibold mb-4">Interactive Performance Comparison</h3>
+                    <p class="text-gray-600 mb-6">
+                        Adjust the parameters below to see how different methods perform under various data characteristics.
+                    </p>
+                    
+                    <div class="grid md:grid-cols-3 gap-6 mb-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Signal Sparsity</label>
+                            <input type="range" id="sparsity-slider" min="0" max="1" value="0.3" step="0.1"
+                                   class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <div class="flex justify-between text-xs text-gray-500 mt-1">
+                                <span>Dense (0)</span>
+                                <span id="sparsity-value">0.3</span>
+                                <span>Sparse (1)</span>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Correlation</label>
+                            <input type="range" id="correlation-slider" min="0" max="0.9" value="0.5" step="0.1"
+                                   class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <div class="flex justify-between text-xs text-gray-500 mt-1">
+                                <span>None (0)</span>
+                                <span id="correlation-value">0.5</span>
+                                <span>High (0.9)</span>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Noise Level</label>
+                            <input type="range" id="noise-slider" min="0.1" max="2" value="1" step="0.1"
+                                   class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <div class="flex justify-between text-xs text-gray-500 mt-1">
+                                <span>Low (0.1)</span>
+                                <span id="noise-value">1.0</span>
+                                <span>High (2.0)</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="performance-comparison-plot" style="height: 400px;"></div>
+                </div>
+            </section>
+
+            <!-- Performance Comparison Table -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Method Performance Summary</h2>
+                
+                <div class="overflow-x-auto">
+                    <table class="performance-table w-full">
+                        <thead>
+                            <tr>
+                                <th>Method</th>
+                                <th>Strengths</th>
+                                <th>Weaknesses</th>
+                                <th>Best Suited For</th>
+                                <th>Typical Performance</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="font-semibold text-blue-900">Ridge Regression</td>
+                                <td>Reduces variance, handles multicollinearity well</td>
+                                <td>Does not perform variable selection, includes all predictors</td>
+                                <td>Models with many correlated predictors where all are potentially relevant</td>
+                                <td class="font-mono text-sm">MSE: 1.07 (dense, correlated)</td>
+                            </tr>
+                            <tr>
+                                <td class="font-semibold text-amber-900">LASSO</td>
+                                <td>Performs automatic variable selection (sparsity)</td>
+                                <td>Can struggle with highly correlated predictors, selects one arbitrarily</td>
+                                <td>Sparse models where only a few predictors are influential</td>
+                                <td class="font-mono text-sm">Accuracy: 0.877 (loan classification)</td>
+                            </tr>
+                            <tr>
+                                <td class="font-semibold text-green-900">Elastic Net</td>
+                                <td>Combines benefits of Ridge and LASSO, good for grouped variables</td>
+                                <td>More complex to tune (two hyperparameters)</td>
+                                <td>High-dimensional, correlated data where groups of features should be selected together</td>
+                                <td class="font-mono text-sm">Higher accuracy in genomic studies</td>
+                            </tr>
+                            <tr>
+                                <td class="font-semibold text-purple-900">James-Stein</td>
+                                <td>Dominates OLS for p ≥ 3, robust to coefficient size</td>
+                                <td>Can perform worse on individual predictions, not a regression method</td>
+                                <td>Improving simultaneous estimation of multiple parameters</td>
+                                <td class="font-mono text-sm">Uniformly dominates OLS</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Financial Applications -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Financial Applications</h2>
+                
+                <div class="case-study">
+                    <h3 class="text-2xl font-semibold text-gray-900 mb-4">Loan Status Classification</h3>
+                    <p class="text-gray-700 mb-6">
+                        In financial applications, such as predicting loan status classification, LASSO logistic regression achieved 
+                        the highest accuracy (0.877) by identifying a sparse set of important predictors.
+                    </p>
+                    
+                    <div class="grid md:grid-cols-3 gap-6 mb-6">
+                        <div class="metric-card lasso">
+                            <div class="text-3xl font-bold text-amber-600 mb-2">0.877</div>
+                            <div class="text-sm text-gray-600 mb-2">LASSO Accuracy</div>
+                            <div class="text-xs text-amber-800">Best performer</div>
+                        </div>
+                        
+                        <div class="metric-card">
+                            <div class="text-3xl font-bold text-gray-600 mb-2">0.823</div>
+                            <div class="text-sm text-gray-600 mb-2">Ridge Accuracy</div>
+                            <div class="text-xs text-gray-800">Moderate performance</div>
+                        </div>
+                        
+                        <div class="metric-card">
+                            <div class="text-3xl font-bold text-gray-600 mb-2">0.798</div>
+                            <div class="text-sm text-gray-600 mb-2">OLS Accuracy</div>
+                            <div class="text-xs text-gray-800">Baseline</div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-amber-50 p-4 rounded-lg">
+                        <h4 class="font-semibold text-amber-900 mb-2">Key Insight</h4>
+                        <p class="text-amber-800 text-sm">
+                            The sparse nature of LASSO helped identify the most important risk factors, leading to both 
+                            better predictive performance and improved model interpretability for risk assessment.
+                        </p>
+                    </div>
+                </div>
+                
+                <div class="case-study">
+                    <h3 class="text-2xl font-semibold text-gray-900 mb-4">Stock Return Prediction</h3>
+                    <p class="text-gray-700 mb-6">
+                        In a study on predicting monthly stock returns using 907 asset pricing factors, LASSO again emerged as the 
+                        top performer in terms of out-of-sample R-squared, while ridge performed poorly, suggesting its inability 
+                        to handle the high-dimensionality and potential sparsity of the factor space.
+                    </p>
+                    
+                    <div class="bg-blue-50 p-4 rounded-lg">
+                        <h4 class="font-semibold text-blue-900 mb-2">Critical Finding</h4>
+                        <p class="text-blue-800 text-sm">
+                            With 907 factors and likely only a subset being truly predictive, the sparse assumption of LASSO 
+                            proved more appropriate than the dense assumption of ridge regression.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Genomic Applications -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Genomic Selection</h2>
+                
+                <p class="text-gray-700 mb-6">
+                    In genomic selection, lasso-type methods (Elastic Net, LASSO, adaptive LASSO) consistently produced higher 
+                    correlations between predicted and true genomic values than ridge-based methods. These results underscore a 
+                    critical insight about the nature of genetic architecture.
+                </p>
+                
+                <div class="grid md:grid-cols-2 gap-8 mb-6">
+                    <div class="bg-green-50 p-6 rounded-lg border border-green-200">
+                        <h3 class="text-lg font-semibold text-green-900 mb-3">LASSO-type Methods</h3>
+                        <ul class="space-y-2 text-green-800">
+                            <li>• Higher prediction accuracy</li>
+                            <li>• Better identification of causal variants</li>
+                            <li>• More efficient use of genetic information</li>
+                            <li>• Superior in sparse genetic architectures</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="bg-gray-50 p-6 rounded-lg border border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-3">Ridge Methods</h3>
+                        <ul class="space-y-2 text-gray-800">
+                            <li>• Lower prediction accuracy</li>
+                            <li>• Assumes all markers contribute</li>
+                            <li>• Less efficient in sparse settings</li>
+                            <li>• Better for highly polygenic traits</li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="concept-highlight">
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3">Biological Interpretation</h3>
+                    <p class="text-gray-700">
+                        The superior performance of LASSO-type methods in genomic studies suggests that genetic architecture 
+                        is often sparse - only a subset of genetic variants have meaningful effects on traits, rather than 
+                        all variants contributing equally (the infinitesimal model assumption).
+                    </p>
+                </div>
+            </section>
+
+            <!-- James-Stein vs LASSO -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">James-Stein vs LASSO: A Deeper Look</h2>
+                
+                <p class="text-gray-700 mb-6">
+                    When the objective is to predict every outcome as accurately as possible, regardless of whether the underlying 
+                    process is sparse, the James-Stein estimator and its modern descendants show remarkable resilience.
+                </p>
+                
+                <div class="bg-purple-50 p-6 rounded-lg border border-purple-200 mb-6">
+                    <h3 class="text-xl font-semibold text-purple-900 mb-4">Simulation Results</h3>
+                    <p class="text-purple-800 mb-4">
+                        Simulations comparing the ℓ₂ risk (mean-squared error) of OLS, James-Stein, and Lasso found that:
+                    </p>
+                    <ul class="space-y-2 text-purple-800">
+                        <li>• James-Stein estimator uniformly dominated OLS in the canonical model</li>
+                        <li>• James-Stein outperformed Lasso when true coefficients were comparable in size</li>
+                        <li>• Only when the model was truly sparse did Lasso's structure-finding capabilities give it an edge</li>
+                    </ul>
+                </div>
+                
+                <div class="grid md:grid-cols-2 gap-8">
+                    <div>
+                        <h3 class="text-lg font-semibold text-gray-900 mb-4">James-Stein Strengths</h3>
+                        <ul class="space-y-2 text-gray-700">
+                            <li>• More broadly applicable strategy for improving estimation</li>
+                            <li>• Robust to coefficient size variations</li>
+                            <li>• Universally dominates OLS for p ≥ 3</li>
+                            <li>• No sparsity assumptions required</li>
+                        </ul>
+                    </div>
+                    
+                    <div>
+                        <h3 class="text-lg font-semibold text-gray-900 mb-4">LASSO Strengths</h3>
+                        <ul class="space-y-2 text-gray-700">
+                            <li>• Specialized tool for sparse problems</li>
+                            <li>• Excels when sparsity assumption holds</li>
+                            <li>• Provides interpretable models</li>
+                            <li>• Automatic feature selection</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Practical Guidelines -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Practical Selection Guidelines</h2>
+                
+                <div class="space-y-6">
+                    <div class="border-l-4 border-blue-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">When to Choose Ridge Regression</h3>
+                        <ul class="space-y-2 text-gray-700">
+                            <li>• Many correlated predictors with small to moderate effects</li>
+                            <li>• High multicollinearity present</li>
+                            <li>• Goal is prediction accuracy rather than interpretation</li>
+                            <li>• Belief that most predictors contribute to the outcome</li>
+                            <li>• Sample size is small relative to number of predictors</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="border-l-4 border-amber-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">When to Choose LASSO</h3>
+                        <ul class="space-y-2 text-gray-700">
+                            <li>• Belief that only a subset of predictors are important</li>
+                            <li>• High-dimensional data (p > n)</li>
+                            <li>• Need for interpretable, sparse models</li>
+                            <li>• Predictors are not highly correlated</li>
+                            <li>• Feature selection is as important as prediction</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="border-l-4 border-green-400 pl-6">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">When to Choose Elastic Net</h3>
+                        <ul class="space-y-2 text-gray-700">
+                            <li>• Groups of correlated predictors expected to be important</li>
+                            <li>• High-dimensional data with correlation structure</li>
+                            <li>• Uncertainty about sparsity of true model</li>
+                            <li>• Want to balance ridge and LASSO properties</li>
+                            <li>• Computational resources allow for two-parameter tuning</li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mt-8">
+                    <h4 class="font-semibold text-yellow-900 mb-2">Pragmatic Approach</h4>
+                    <p class="text-yellow-800">
+                        A pragmatic approach often involves fitting multiple models and comparing their performance using 
+                        cross-validation to select the one that optimizes the chosen evaluation metric for the specific task at hand.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Summary and Next Steps -->
+            <section class="content-card rounded-xl p-8 mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Chapter Summary</h2>
+                
+                <div class="grid md:grid-cols-2 gap-8">
+                    <div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-4">Key Findings</h3>
+                        <ul class="space-y-2 text-gray-700">
+                            <li>• Performance depends on data characteristics</li>
+                            <li>• Ridge excels in dense, correlated settings</li>
+                            <li>• LASSO superior in sparse, high-dimensional problems</li>
+                            <li>• Elastic Net provides flexible middle ground</li>
+                            <li>• James-Stein robust for general estimation</li>
+                            <li>• Cross-validation essential for method selection</li>
+                        </ul>
+                    </div>
+                    
+                    <div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-4">What's Next</h3>
+                        <p class="text-gray-700 mb-4">
+                            In the next chapter, we'll explore comprehensive model evaluation frameworks, examining various 
+                            metrics and techniques for comparing model performance robustly.
+                        </p>
+                        <a href="chapter4.html" class="inline-flex items-center px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">
+                            Continue to Chapter 4
+                            <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path>
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 text-white py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center">
+                <div class="flex items-center justify-center space-x-2 mb-4">
+                    <div class="w-8 h-8 bg-gradient-to-br from-green-400 to-blue-400 rounded-lg flex items-center justify-center">
+                        <span class="text-white font-bold text-sm">SE</span>
+                    </div>
+                    <span class="text-xl font-semibold">Shrinkage Estimators</span>
+                </div>
+                <p class="text-gray-400 mb-4">Chapter 3: Comparative Performance Analysis</p>
+                <p class="text-sm text-gray-500">© 2025 Educational Resource</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Initialize MathJax
+        window.MathJax = {
+            tex: {
+                inlineMath: [['\\(', '\\)']],
+                displayMath: [['\\[', '\\]']],
+                processEscapes: true,
+                processEnvironments: true
+            },
+            startup: {
+                ready: function() {
+                    MathJax.startup.defaultReady();
+                    setTimeout(() => {
+                        if (MathJax.typesetPromise) {
+                            MathJax.typesetPromise();
+                        }
+                    }, 100);
+                }
+            }
+        };
+
+        // Chapter 3 specific JavaScript
+        document.addEventListener('DOMContentLoaded', function() {
+            initializePerformanceDemo();
+            initializeScrollProgress();
+            initializeAnimations();
+        });
+
+        function initializePerformanceDemo() {
+            const sparsitySlider = document.getElementById('sparsity-slider');
+            const correlationSlider = document.getElementById('correlation-slider');
+            const noiseSlider = document.getElementById('noise-slider');
+            
+            const sparsityValue = document.getElementById('sparsity-value');
+            const correlationValue = document.getElementById('correlation-value');
+            const noiseValue = document.getElementById('noise-value');
+
+            function updateDemo() {
+                const sparsity = parseFloat(sparsitySlider.value);
+                const correlation = parseFloat(correlationSlider.value);
+                const noise = parseFloat(noiseSlider.value);
+                
+                sparsityValue.textContent = sparsity.toFixed(1);
+                correlationValue.textContent = correlation.toFixed(1);
+                noiseValue.textContent = noise.toFixed(1);
+                
+                updatePerformancePlot(sparsity, correlation, noise);
+            }
+
+            function updatePerformancePlot(sparsity, correlation, noise) {
+                // Simulate performance metrics based on parameters
+                const methods = ['OLS', 'Ridge', 'LASSO', 'Elastic Net', 'James-Stein'];
+                const mseValues = calculateMSE(methods, sparsity, correlation, noise);
+                
+                const trace1 = {
+                    x: methods,
+                    y: mseValues,
+                    type: 'bar',
+                    marker: {
+                        color: ['#ef4444', '#3b82f6', '#f59e0b', '#10b981', '#8b5cf6']
+                    },
+                    text: mseValues.map(v => v.toFixed(2)),
+                    textposition: 'auto'
+                };
+
+                const layout = {
+                    title: `Test MSE Comparison<br><sub>Sparsity: ${sparsity.toFixed(1)}, Correlation: ${correlation.toFixed(1)}, Noise: ${noise.toFixed(1)}</sub>`,
+                    yaxis: { title: 'Mean Squared Error' },
+                    showlegend: false,
+                    margin: { t: 80, b: 60, l: 60, r: 40 }
+                };
+
+                Plotly.newPlot('performance-comparison-plot', [trace1], layout, {responsive: true});
+            }
+
+            function calculateMSE(methods, sparsity, correlation, noise) {
+                return methods.map(method => {
+                    let baseMSE = noise * noise; // Base MSE from noise
+                    
+                    switch(method) {
+                        case 'OLS':
+                            return baseMSE * (1 + correlation * 2); // OLS suffers from correlation
+                        case 'Ridge':
+                            return baseMSE * (0.8 + correlation * 0.5 + sparsity * 0.3); // Ridge good for correlation
+                        case 'LASSO':
+                            return baseMSE * (0.9 + correlation * 1.5 - sparsity * 0.5); // LASSO good for sparsity
+                        case 'Elastic Net':
+                            return baseMSE * (0.85 + correlation * 0.8 - sparsity * 0.3); // Elastic Net balanced
+                        case 'James-Stein':
+                            return baseMSE * (0.7 + correlation * 0.4 + sparsity * 0.2); // JS robust
+                        default:
+                            return baseMSE;
+                    }
+                });
+            }
+
+            sparsitySlider.addEventListener('input', updateDemo);
+            correlationSlider.addEventListener('input', updateDemo);
+            noiseSlider.addEventListener('input', updateDemo);
+            
+            updateDemo();
+        }
+
+        function initializeScrollProgress() {
+            const progressBar = document.getElementById('progressBar');
+            
+            window.addEventListener('scroll', function() {
+                const scrollTop = window.pageYOffset;
+                const docHeight = document.body.scrollHeight - window.innerHeight;
+                const scrollPercent = (scrollTop / docHeight) * 100;
+                
+                progressBar.style.width = scrollPercent + '%';
+            });
+        }
+
+        function initializeAnimations() {
+            // Animate content cards on scroll
+            const cards = document.querySelectorAll('.content-card');
+            
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach((entry, index) => {
+                    if (entry.isIntersecting) {
+                        anime({
+                            targets: entry.target,
+                            translateY: [30, 0],
+                            opacity: [0, 1],
+                            duration: 600,
+                            delay: index * 100,
+                            easing: 'easeOutQuart'
+                        });
+                    }
+                });
+            }, { threshold: 0.1 });
+
+            cards.forEach(card => observer.observe(card));
+        }
+    </script>
+</body>
+</html>
